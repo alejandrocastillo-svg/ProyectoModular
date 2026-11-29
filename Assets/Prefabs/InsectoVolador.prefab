@@ -14,7 +14,8 @@ GameObject:
   - component: {fileID: 5457733958825826949}
   - component: {fileID: 7263690442309327683}
   - component: {fileID: 6451386599526708777}
-  m_Layer: 0
+  - component: {fileID: 4738773763948493188}
+  m_Layer: 8
   m_Name: InsectoVolador
   m_TagString: Enemigo
   m_Icon: {fileID: 0}
@@ -139,7 +140,7 @@ Rigidbody:
   m_UseGravity: 0
   m_IsKinematic: 0
   m_Interpolate: 0
-  m_Constraints: 0
+  m_Constraints: 120
   m_CollisionDetection: 0
 --- !u!114 &6451386599526708777
 MonoBehaviour:
@@ -154,11 +155,32 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MovimientoInsecto
   jugador: {fileID: 0}
-  velocidad: 2
-  velocidadPatrulla: 2
-  distanciaDeteccion: 5
+  velocidadPatrulla: 3.5
   distanciaPatrulla: 5
-  alturaSobreJugador: 0.7
-  alturaExtraMaxima: 2
-  distanciaParaAlturaMaxima: 20
-  alturaMinimaSuelo: 1.5
+  distanciaDeteccion: 30
+  velocidadAcecho: 6.5
+  distanciaAcecho: 6.5
+  alturaAcecho: 3.8
+  distanciaSeparacion: 4.5
+  fuerzaSeparacion: 6
+  alturaMinimaAtaque: 1.7
+  tiempoPreparacion: 0.35
+  velocidadPlacaje: 13
+  duracionPlacaje: 0.45
+  velocidadRetroceso: 8.5
+  duracionRetroceso: 0.55
+  tiempoEspera: 0.5
+  danioPlacaje: 1
+--- !u!114 &4738773763948493188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1730062755793141962}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9971d45f0c75f04d834d1725a4593c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VidaEnemigo
+  vidaMaxima: 2

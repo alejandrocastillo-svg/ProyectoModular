@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class VidaEnemigo : MonoBehaviour
+public class VidaEnemigo : MonoBehaviour, IDaniable
 {
     public int vidaMaxima = 3;
 

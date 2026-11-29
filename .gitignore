@@ -9,6 +9,9 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Mm]emoryCaptures/
+/[Uu]serSettings/
+.DS_Store
+**/.DS_Store
 
 # Never ignore Asset meta data
 !/[Aa]ssets/**/*.meta

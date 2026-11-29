@@ -1,12 +1,13 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class IrisTransicion : MonoBehaviour
 {
     [SerializeField] private float duracion = 0.8f;
     [SerializeField] private float radioAbierto = 1.2f;
+    [SerializeField] private bool abrirAlIniciar = true;
 
     private Material material;
     private bool cerrando = false;
@@ -14,20 +15,34 @@ public class IrisTransicion : MonoBehaviour
 
     void Awake()
     {
-        // Instancia del material para no modificar el asset original
         Image imagen = GetComponent<Image>();
-        material = new Material(imagen.material);
-        imagen.material = material;
-
-        // La escena empieza con el iris totalmente abierto (sin efecto visible)
-        material.SetFloat(RadioID, radioAbierto);
+        if (imagen != null && imagen.material != null)
+        {
+            material = new Material(imagen.material);
+            imagen.material = material;
+            material.SetFloat(RadioID, abrirAlIniciar ? 0f : radioAbierto);
+        }
     }
 
-    // Llamar a este método cuando el jugador toque la bandera
+    void Start()
+    {
+        if (abrirAlIniciar && material != null)
+        {
+            StartCoroutine(Animar(0f, radioAbierto));
+        }
+    }
+
     public void CambiarEscena(string nombreEscena)
     {
         if (cerrando) return;
         cerrando = true;
+
+        if (material == null)
+        {
+            SceneManager.LoadScene(nombreEscena);
+            return;
+        }
+
         StartCoroutine(CerrarYCargar(nombreEscena));
     }
 

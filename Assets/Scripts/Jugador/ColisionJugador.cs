@@ -1,0 +1,128 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public class ColisionJugador : MonoBehaviour
+{
+    [Header("Vida del Jugador (5 marcas)")]
+    public int vidaMaxima = 5;
+    public float tiempoInvulnerabilidad = 0.9f;
+    public bool reiniciarEscenaAlMorir = true;
+
+    [Header("Empuje al recibir daño")]
+    public float empujeHorizontalDefecto = 8f;
+    public float empujeVerticalDefecto = 4.5f;
+
+    [Header("Feedback visual al recibir golpe")]
+    public float intervaloParpadeo = 0.08f;
+
+    public int VidaActual { get; private set; }
+    public event Action<int, int> OnVidaCambiada;
+
+    private float siguienteDanioPermitido = 0f;
+    private MovimientoJugador movimiento;
+    private Renderer[] renderersModelo;
+    private Coroutine rutinaParpadeo;
+
+    void Awake()
+    {
+        VidaActual = vidaMaxima;
+        movimiento = GetComponent<MovimientoJugador>();
+        renderersModelo = GetComponentsInChildren<Renderer>(true);
+    }
+
+    void Start()
+    {
+        AsegurarBarraVidaHUD();
+        OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
+    }
+
+    void AsegurarBarraVidaHUD()
+    {
+        BarraVidaHUD hud = FindFirstObjectByType<BarraVidaHUD>();
+        if (hud == null)
+        {
+            GameObject hudObj = new GameObject("HUD_VidaJugador");
+            hud = hudObj.AddComponent<BarraVidaHUD>();
+        }
+        hud.VincularJugador(this);
+    }
+
+    public void RecibirDanio(int cantidad)
+    {
+        RecibirDanio(cantidad, transform.position + Vector3.right, 0f, 0f);
+    }
+
+    public void RecibirDanio(int cantidad, Vector3 origenAtaque, float fuerzaEmpujeX, float fuerzaEmpujeY, float duracionBloqueo = 0.28f)
+    {
+        if (Time.time < siguienteDanioPermitido || cantidad <= 0 || VidaActual <= 0)
+        {
+            return;
+        }
+
+        siguienteDanioPermitido = Time.time + tiempoInvulnerabilidad;
+        VidaActual = Mathf.Max(0, VidaActual - cantidad);
+        OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
+
+        Debug.Log("Jugador recibe " + cantidad + " de daño. Vida restante: " + VidaActual + "/" + vidaMaxima);
+
+        if (movimiento != null && (fuerzaEmpujeX > 0f || fuerzaEmpujeY > 0f))
+        {
+            float dirX = transform.position.x >= origenAtaque.x ? 1f : -1f;
+            movimiento.AplicarEmpuje(new Vector3(dirX * fuerzaEmpujeX, fuerzaEmpujeY, 0f), duracionBloqueo);
+        }
+
+        if (rutinaParpadeo != null) StopCoroutine(rutinaParpadeo);
+        rutinaParpadeo = StartCoroutine(ParpadearAlRecibirDanio());
+
+        if (VidaActual <= 0 && reiniciarEscenaAlMorir)
+        {
+            StartCoroutine(ReiniciarTrasMuerte());
+        }
+    }
+
+    IEnumerator ParpadearAlRecibirDanio()
+    {
+        float tiempoTranscurrido = 0f;
+        bool visible = true;
+
+        while (tiempoTranscurrido < tiempoInvulnerabilidad)
+        {
+            visible = !visible;
+            EstablecerVisibilidadModelo(visible);
+            yield return new WaitForSeconds(intervaloParpadeo);
+            tiempoTranscurrido += intervaloParpadeo;
+        }
+
+        EstablecerVisibilidadModelo(true);
+        rutinaParpadeo = null;
+    }
+
+    void EstablecerVisibilidadModelo(bool visible)
+    {
+        if (renderersModelo == null) return;
+
+        foreach (Renderer r in renderersModelo)
+        {
+            // No tocar el MeshRenderer del cubo raíz si ya estaba desactivado en el prefab
+            if (r == null || r.gameObject == gameObject) continue;
+            r.enabled = visible;
+        }
+    }
+
+    IEnumerator ReiniciarTrasMuerte()
+    {
+        yield return new WaitForSeconds(0.45f);
+        Debug.Log("Jugador derrotado. Reiniciando nivel...");
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Enemigo"))
+        {
+            RecibirDanio(1, collision.transform.position, empujeHorizontalDefecto * 0.6f, empujeVerticalDefecto * 0.6f, 0.18f);
+        }
+    }
+}

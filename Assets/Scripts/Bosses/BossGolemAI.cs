@@ -1,0 +1,358 @@
+using System.Collections;
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody))]
+public class BossGolemAI : MonoBehaviour, IDaniable
+{
+    [Header("Jugador")]
+    public Transform jugador;
+
+    [Header("Movimiento")]
+    public float velocidad = 3.5f;
+    public float distanciaDeteccion = 35f;
+    public float distanciaAtaque = 5f;
+
+    [Header("Doble machetazo")]
+    public float velocidadMachetazo = 9f;
+    public float duracionMachetazo = 0.35f;
+    public float pausaEntreMachetazos = 0.3f;
+    public int danioMachetazo = 1;
+
+    [Header("Salto aplastante")]
+    public float fuerzaSalto = 12f;
+    public float velocidadSaltoHorizontal = 7f;
+    public float maxTiempoSalto = 3f;
+    public float radioImpactoSalto = 3.5f;
+    public int danioSalto = 2;
+
+    [Header("Carga giratoria")]
+    public float velocidadCarga = 14f;
+    public float duracionCarga = 0.65f;
+    public float tiempoPreparacionCarga = 0.9f;
+    public int danioCarga = 2;
+
+    [Header("Recuperación")]
+    public float recuperacionNormal = 1.4f;
+    public float recuperacionCarga = 2.6f;
+
+    [Header("Vida del Boss")]
+    public float vidaMaxima = 30f;
+    public GameObject objetoAlMorir;
+
+    [Header("Generación de enemigos")]
+    public GameObject prefabEnemigo;
+    public int enemigosPorTanda = 2;
+    public int maximoEnemigosGenerados = 8;
+    public float distanciaGeneracionMin = 7f;
+    public float distanciaGeneracionMax = 14f;
+
+    [Header("Empuje al jugador")]
+    public float empujeMachetazoX = 11f;
+    public float empujeMachetazoY = 4.5f;
+    public float empujeSaltoX = 13f;
+    public float empujeSaltoY = 7f;
+    public float empujeCargaX = 16f;
+    public float empujeCargaY = 6f;
+
+    private float vidaActual;
+    private int enemigosGenerados = 0;
+    private int tandasGeneradas = 0;
+    private Rigidbody rb;
+    private Collider col;
+    private bool atacando = false;
+    private bool enSuelo = true;
+    private bool derrotado = false;
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody>();
+        col = GetComponent<Collider>();
+        rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
+
+        // Asignar capa Boss e ignorar colisión física con el Jugador para que pueda atravesarlo.
+        gameObject.layer = ConfiguracionCapas.LAYER_BOSS;
+        ConfiguracionCapas.IgnorarColisionConJugador(gameObject);
+
+        vidaActual = vidaMaxima;
+
+        if (jugador == null)
+        {
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
+            if (p != null) jugador = p.transform;
+        }
+    }
+
+    void FixedUpdate()
+    {
+        if (derrotado || atacando) return;
+
+        if (jugador == null)
+        {
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
+            if (p != null)
+            {
+                jugador = p.transform;
+                ConfiguracionCapas.IgnorarColisionConJugador(gameObject);
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        float distancia = Mathf.Abs(jugador.position.x - transform.position.x);
+
+        if (distancia > distanciaDeteccion)
+        {
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            return;
+        }
+
+        if (distancia > distanciaAtaque)
+        {
+            PerseguirJugador();
+        }
+        else
+        {
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            StartCoroutine(SeleccionarAtaque());
+        }
+    }
+
+    void PerseguirJugador()
+    {
+        float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        rb.linearVelocity = new Vector3(direccion * velocidad, rb.linearVelocity.y, 0f);
+    }
+
+    public void RecibirDanio(int cantidad)
+    {
+        RecibirDanio((float)cantidad);
+    }
+
+    public void RecibirDanio(float cantidad)
+    {
+        if (derrotado) return;
+
+        vidaActual = Mathf.Max(0f, vidaActual - cantidad);
+        Debug.Log("Vida del Boss Golem: " + vidaActual + "/" + vidaMaxima);
+
+        ComprobarGeneracion();
+
+        if (vidaActual <= 0f)
+        {
+            Morir();
+        }
+    }
+
+    void Morir()
+    {
+        derrotado = true;
+        StopAllCoroutines();
+        Debug.Log("Boss Golem derrotado!");
+
+        if (objetoAlMorir != null)
+        {
+            objetoAlMorir.SetActive(true);
+        }
+
+        Destroy(gameObject);
+    }
+
+    void ComprobarGeneracion()
+    {
+        float porcentajeVida = vidaActual / vidaMaxima;
+
+        if (tandasGeneradas == 0 && porcentajeVida <= 0.75f) GenerarTanda();
+        else if (tandasGeneradas == 1 && porcentajeVida <= 0.50f) GenerarTanda();
+        else if (tandasGeneradas == 2 && porcentajeVida <= 0.25f) GenerarTanda();
+        else if (tandasGeneradas == 3 && porcentajeVida <= 0.10f) GenerarTanda();
+    }
+
+    void GenerarTanda()
+    {
+        if (prefabEnemigo == null)
+        {
+            Debug.LogWarning("BossGolemAI: No se ha asignado prefabEnemigo.");
+            tandasGeneradas++;
+            return;
+        }
+
+        for (int i = 0; i < enemigosPorTanda; i++)
+        {
+            if (enemigosGenerados >= maximoEnemigosGenerados) return;
+
+            float direccion = (i % 2 == 0) ? -1f : 1f;
+            float distanciaAleatoria = Random.Range(distanciaGeneracionMin, distanciaGeneracionMax);
+            Vector3 posicion = new Vector3(
+                transform.position.x + direccion * distanciaAleatoria,
+                Mathf.Max(transform.position.y, 2f),
+                transform.position.z
+            );
+
+            GameObject nuevoEnemigo = Instantiate(prefabEnemigo, posicion, Quaternion.identity);
+            EnemyCrawler crawler = nuevoEnemigo.GetComponent<EnemyCrawler>();
+            if (crawler != null) crawler.jugador = jugador;
+
+            Rigidbody enemigoRb = nuevoEnemigo.GetComponent<Rigidbody>();
+            if (enemigoRb != null)
+            {
+                enemigoRb.linearVelocity = new Vector3(direccion * 4f, 4f, 0f);
+            }
+
+            enemigosGenerados++;
+        }
+
+        tandasGeneradas++;
+        Debug.Log("Boss Golem ha generado una tanda de enemigos.");
+    }
+
+    IEnumerator SeleccionarAtaque()
+    {
+        atacando = true;
+        rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+
+        yield return new WaitForSeconds(0.6f);
+
+        int ataque = Random.Range(0, 3);
+
+        if (ataque == 0)
+        {
+            yield return StartCoroutine(DobleMachetazo());
+            yield return new WaitForSeconds(recuperacionNormal);
+        }
+        else if (ataque == 1)
+        {
+            yield return StartCoroutine(AtaqueSalto());
+            yield return new WaitForSeconds(recuperacionNormal);
+        }
+        else
+        {
+            yield return StartCoroutine(CargaGiratoria());
+            yield return new WaitForSeconds(recuperacionCarga);
+        }
+
+        atacando = false;
+    }
+
+    IEnumerator DobleMachetazo()
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (jugador == null) yield break;
+
+            float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+            float tiempo = 0f;
+
+            while (tiempo < duracionMachetazo)
+            {
+                rb.linearVelocity = new Vector3(direccion * velocidadMachetazo, rb.linearVelocity.y, 0f);
+                ComprobarDanioCuerpo(danioMachetazo, 0.4f, empujeMachetazoX, empujeMachetazoY);
+
+                tiempo += Time.fixedDeltaTime;
+                yield return new WaitForFixedUpdate();
+            }
+
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+
+            if (i == 0)
+            {
+                yield return new WaitForSeconds(pausaEntreMachetazos);
+            }
+        }
+    }
+
+    IEnumerator AtaqueSalto()
+    {
+        if (jugador == null) yield break;
+
+        float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        rb.linearVelocity = new Vector3(direccion * velocidadSaltoHorizontal, fuerzaSalto, 0f);
+        enSuelo = false;
+
+        yield return new WaitForSeconds(0.15f);
+
+        float tiempoAire = 0f;
+        while (!enSuelo && tiempoAire < maxTiempoSalto)
+        {
+            ComprobarDanioCuerpo(danioSalto, 0.2f, empujeSaltoX, empujeSaltoY);
+            tiempoAire += Time.deltaTime;
+            yield return null;
+        }
+
+        rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+
+        // Onda de choque al aterrizar
+        ComprobarDanioEnRadio(transform.position, radioImpactoSalto, danioSalto, empujeSaltoX, empujeSaltoY);
+    }
+
+    IEnumerator CargaGiratoria()
+    {
+        rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+        yield return new WaitForSeconds(tiempoPreparacionCarga);
+
+        if (jugador == null) yield break;
+
+        float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        float tiempo = 0f;
+
+        while (tiempo < duracionCarga)
+        {
+            rb.linearVelocity = new Vector3(direccion * velocidadCarga, rb.linearVelocity.y, 0f);
+            ComprobarDanioCuerpo(danioCarga, 0.5f, empujeCargaX, empujeCargaY);
+
+            tiempo += Time.fixedDeltaTime;
+            yield return new WaitForFixedUpdate();
+        }
+
+        rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+    }
+
+    void ComprobarDanioCuerpo(int danio, float margenExtra, float empujeX, float empujeY)
+    {
+        if (col == null) return;
+        Vector3 centro = col.bounds.center;
+        Vector3 mitad = col.bounds.extents + new Vector3(margenExtra, 0.2f, 0.5f);
+        Collider[] hits = Physics.OverlapBox(centro, mitad, Quaternion.identity);
+
+        foreach (Collider h in hits)
+        {
+            if (h.CompareTag("Player"))
+            {
+                ColisionJugador cj = h.GetComponentInParent<ColisionJugador>();
+                if (cj != null) cj.RecibirDanio(danio, transform.position, empujeX, empujeY, 0.35f);
+            }
+        }
+    }
+
+    void ComprobarDanioEnRadio(Vector3 centro, float radio, int danio, float empujeX, float empujeY)
+    {
+        Collider[] hits = Physics.OverlapSphere(centro, radio);
+        foreach (Collider h in hits)
+        {
+            if (h.CompareTag("Player"))
+            {
+                ColisionJugador cj = h.GetComponentInParent<ColisionJugador>();
+                if (cj != null) cj.RecibirDanio(danio, transform.position, empujeX, empujeY, 0.35f);
+            }
+        }
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Suelo") || collision.gameObject.name == "Suelo")
+            enSuelo = true;
+    }
+
+    void OnCollisionStay(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Suelo") || collision.gameObject.name == "Suelo")
+            enSuelo = true;
+    }
+
+    void OnCollisionExit(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Suelo") || collision.gameObject.name == "Suelo")
+            enSuelo = false;
+    }
+}

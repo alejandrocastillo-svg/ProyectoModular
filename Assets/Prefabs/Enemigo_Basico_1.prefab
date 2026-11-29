@@ -14,7 +14,8 @@ GameObject:
   - component: {fileID: 9037428780042350070}
   - component: {fileID: 1586736977838506067}
   - component: {fileID: 8821146050300902526}
-  m_Layer: 0
+  - component: {fileID: 5477852974889717654}
+  m_Layer: 8
   m_Name: Enemigo_Basico_1
   m_TagString: Enemigo
   m_Icon: {fileID: 0}
@@ -154,4 +155,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyCrawler
   velocidad: 2
+  distanciaDeteccion: 25
   jugador: {fileID: 0}
+--- !u!114 &5477852974889717654
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7312606960531167498}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9971d45f0c75f04d834d1725a4593c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VidaEnemigo
+  vidaMaxima: 3

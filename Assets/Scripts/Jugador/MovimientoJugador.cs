@@ -17,12 +17,15 @@ public class MovimientoJugador : MonoBehaviour
     public float DireccionActual { get; private set; } = 1f;
 
     private Rigidbody rb;
+    private SaltoJugador salto;
+    private Animator anim;
     private float inputHorizontal = 0f;
     private float finBloqueoEmpuje = 0f;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        salto = GetComponent<SaltoJugador>();
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
         if (modeloVisual == null)
@@ -35,6 +38,18 @@ public class MovimientoJugador : MonoBehaviour
             else if (transform.childCount > 0)
             {
                 modeloVisual = transform.GetChild(0);
+            }
+        }
+    }
+
+    void Start()
+    {
+        foreach (Animator a in GetComponentsInChildren<Animator>(true))
+        {
+            if (a != null && a.runtimeAnimatorController != null)
+            {
+                anim = a;
+                break;
             }
         }
     }
@@ -64,6 +79,13 @@ public class MovimientoJugador : MonoBehaviour
                 inputHorizontal = 1f;
                 DireccionActual = 1f;
             }
+        }
+
+        if (anim != null)
+        {
+            bool enSuelo = salto == null || salto.EstaEnSuelo;
+            bool corriendo = Mathf.Abs(inputHorizontal) > 0.01f && enSuelo;
+            anim.SetBool("Corriendo", corriendo);
         }
 
         ActualizarRotacionVisual();

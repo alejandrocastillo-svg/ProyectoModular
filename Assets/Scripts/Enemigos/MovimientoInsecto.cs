@@ -42,10 +42,17 @@ public class MovimientoInsecto : MonoBehaviour
     public float tiempoEspera = 0.5f;
     public int danioPlacaje = 1;
 
+    [Header("Rotación visual")]
+    public Transform modeloVisual;
+    public float anguloDerecha = 90f;
+    public float anguloIzquierda = -90f;
+    public float velocidadRotacion = 12f;
+
     private Rigidbody rb;
     private Collider col;
     private Vector3 posicionInicial;
     private float direccionPatrulla = 1f;
+    private float direccionVisual = -1f;
     private EstadoVuelo estado = EstadoVuelo.Patrulla;
     private float temporizadorEstado = 0f;
     private Vector3 direccionEmbestida;
@@ -72,8 +79,42 @@ public class MovimientoInsecto : MonoBehaviour
         rb.useGravity = false;
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
+        if (modeloVisual == null && transform.childCount > 0)
+        {
+            modeloVisual = transform.GetChild(0);
+        }
+
+        // Ocultar siempre la esfera placeholder del objeto raíz si ya tiene el modelo 3D hijo
+        if (transform.childCount > 0)
+        {
+            MeshRenderer rootMr = GetComponent<MeshRenderer>();
+            if (rootMr != null) rootMr.enabled = false;
+        }
+
         posicionInicial = transform.position;
         BuscarJugador();
+    }
+
+    void Update()
+    {
+        if (modeloVisual == null) return;
+
+        if (estado == EstadoVuelo.Patrulla)
+        {
+            direccionVisual = direccionPatrulla;
+        }
+        else if (jugador != null)
+        {
+            direccionVisual = jugador.position.x >= transform.position.x ? 1f : -1f;
+        }
+
+        float anguloObjetivo = direccionVisual >= 0f ? anguloDerecha : anguloIzquierda;
+        Quaternion rotObjetivo = Quaternion.Euler(0f, anguloObjetivo, 0f);
+        modeloVisual.localRotation = Quaternion.Slerp(
+            modeloVisual.localRotation,
+            rotObjetivo,
+            velocidadRotacion * Time.deltaTime
+        );
     }
 
     void BuscarJugador()

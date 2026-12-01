@@ -12,6 +12,12 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
     public float distanciaDeteccion = 35f;
     public float distanciaAtaque = 9f;
 
+    [Header("Rotación visual")]
+    public Transform modeloVisual;
+    public float anguloDerecha = 90f;
+    public float anguloIzquierda = -90f;
+    public float velocidadRotacion = 10f;
+
     [Header("Ataque 1: Mordisco Rápido")]
     public float preparacionMordisco = 0.45f;
     public float velocidadMordisco = 11f;
@@ -54,12 +60,21 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
     private Color colorBase;
     private bool atacando = false;
     private bool derrotado = false;
+    private float direccionActual = -1f;
+    private Renderer[] renderersModelo;
+    private Coroutine rutinaParpadeo;
 
     void Start()
     {
         rb = GetComponent<Rigidbody>();
         col = GetComponent<Collider>();
         rend = GetComponentInChildren<Renderer>();
+        renderersModelo = GetComponentsInChildren<Renderer>(true);
+
+        if (modeloVisual == null && transform.childCount > 0)
+        {
+            modeloVisual = transform.GetChild(0);
+        }
 
         if (rend != null)
         {
@@ -79,6 +94,24 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
             GameObject p = GameObject.FindGameObjectWithTag("Player");
             if (p != null) jugador = p.transform;
         }
+    }
+
+    void Update()
+    {
+        if (derrotado || modeloVisual == null) return;
+
+        if (jugador != null)
+        {
+            direccionActual = jugador.position.x >= transform.position.x ? 1f : -1f;
+        }
+
+        float anguloObjetivo = direccionActual >= 0f ? anguloDerecha : anguloIzquierda;
+        Quaternion rotObjetivo = Quaternion.Euler(0f, anguloObjetivo, 0f);
+        modeloVisual.localRotation = Quaternion.Slerp(
+            modeloVisual.localRotation,
+            rotObjetivo,
+            velocidadRotacion * Time.deltaTime
+        );
     }
 
     void FixedUpdate()
@@ -131,6 +164,29 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         if (vidaActual <= 0f)
         {
             Morir();
+            return;
+        }
+
+        if (rutinaParpadeo != null) StopCoroutine(rutinaParpadeo);
+        rutinaParpadeo = StartCoroutine(ParpadearUnGolpe());
+    }
+
+    IEnumerator ParpadearUnGolpe()
+    {
+        EstablecerVisibilidadModelo(false);
+        yield return new WaitForSeconds(0.1f);
+        EstablecerVisibilidadModelo(true);
+        rutinaParpadeo = null;
+    }
+
+    void EstablecerVisibilidadModelo(bool visible)
+    {
+        if (renderersModelo == null) return;
+        foreach (Renderer r in renderersModelo)
+        {
+            if (r == null) continue;
+            if (transform.childCount > 0 && r.gameObject == gameObject) continue;
+            r.enabled = visible;
         }
     }
 

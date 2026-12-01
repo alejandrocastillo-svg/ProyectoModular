@@ -12,6 +12,13 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     public float distanciaDeteccion = 35f;
     public float distanciaAtaque = 5f;
 
+    [Header("Rotación visual")]
+    [Tooltip("Transform del modelo 3D hijo. Si se deja vacío, se busca automáticamente el primer hijo.")]
+    public Transform modeloVisual;
+    public float anguloDerecha = 90f;
+    public float anguloIzquierda = -90f;
+    public float velocidadRotacion = 10f;
+
     [Header("Doble machetazo")]
     public float velocidadMachetazo = 9f;
     public float duracionMachetazo = 0.35f;
@@ -62,12 +69,22 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     private bool atacando = false;
     private bool enSuelo = true;
     private bool derrotado = false;
+    private float direccionActual = -1f;
+    private Renderer[] renderersModelo;
+    private Coroutine rutinaParpadeo;
 
     void Start()
     {
         rb = GetComponent<Rigidbody>();
         col = GetComponent<Collider>();
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
+
+        if (modeloVisual == null && transform.childCount > 0)
+        {
+            modeloVisual = transform.GetChild(0);
+        }
+
+        renderersModelo = GetComponentsInChildren<Renderer>(true);
 
         // Asignar capa Boss e ignorar colisión física con el Jugador para que pueda atravesarlo.
         gameObject.layer = ConfiguracionCapas.LAYER_BOSS;
@@ -80,6 +97,19 @@ public class BossGolemAI : MonoBehaviour, IDaniable
             GameObject p = GameObject.FindGameObjectWithTag("Player");
             if (p != null) jugador = p.transform;
         }
+    }
+
+    void Update()
+    {
+        if (derrotado || modeloVisual == null) return;
+
+        float anguloObjetivo = direccionActual >= 0f ? anguloDerecha : anguloIzquierda;
+        Quaternion rotObjetivo = Quaternion.Euler(0f, anguloObjetivo, 0f);
+        modeloVisual.localRotation = Quaternion.Slerp(
+            modeloVisual.localRotation,
+            rotObjetivo,
+            velocidadRotacion * Time.deltaTime
+        );
     }
 
     void FixedUpdate()
@@ -122,6 +152,7 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     void PerseguirJugador()
     {
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        direccionActual = direccion;
         rb.linearVelocity = new Vector3(direccion * velocidad, rb.linearVelocity.y, 0f);
     }
 
@@ -142,6 +173,29 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         if (vidaActual <= 0f)
         {
             Morir();
+            return;
+        }
+
+        if (rutinaParpadeo != null) StopCoroutine(rutinaParpadeo);
+        rutinaParpadeo = StartCoroutine(ParpadearUnGolpe());
+    }
+
+    IEnumerator ParpadearUnGolpe()
+    {
+        EstablecerVisibilidadModelo(false);
+        yield return new WaitForSeconds(0.1f);
+        EstablecerVisibilidadModelo(true);
+        rutinaParpadeo = null;
+    }
+
+    void EstablecerVisibilidadModelo(bool visible)
+    {
+        if (renderersModelo == null) return;
+        foreach (Renderer r in renderersModelo)
+        {
+            if (r == null) continue;
+            if (transform.childCount > 0 && r.gameObject == gameObject) continue;
+            r.enabled = visible;
         }
     }
 
@@ -242,6 +296,7 @@ public class BossGolemAI : MonoBehaviour, IDaniable
             if (jugador == null) yield break;
 
             float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+            direccionActual = direccion;
             float tiempo = 0f;
 
             while (tiempo < duracionMachetazo)
@@ -267,6 +322,7 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         if (jugador == null) yield break;
 
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        direccionActual = direccion;
         rb.linearVelocity = new Vector3(direccion * velocidadSaltoHorizontal, fuerzaSalto, 0f);
         enSuelo = false;
 
@@ -294,6 +350,7 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         if (jugador == null) yield break;
 
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        direccionActual = direccion;
         float tiempo = 0f;
 
         while (tiempo < duracionCarga)

@@ -8,6 +8,8 @@ public class SaltoJugador : MonoBehaviour
     public float fuerzaSalto = 7.5f;
     public int maxSaltos = 2;
 
+    public bool EstaEnSuelo { get; private set; } = true;
+
     private Rigidbody rb;
     private int contadorSaltos = 0;
 
@@ -30,14 +32,13 @@ public class SaltoJugador : MonoBehaviour
 
     void EjecutarSalto()
     {
-        // Reiniciar la velocidad vertical antes de saltar garantiza que el primer
-        // y el segundo salto alcancen exactamente la misma altura sin importar el timing.
         Vector3 vel = rb.linearVelocity;
         vel.y = fuerzaSalto;
         vel.z = 0f;
         rb.linearVelocity = vel;
 
         contadorSaltos++;
+        EstaEnSuelo = false;
     }
 
     void OnCollisionEnter(Collision collision)
@@ -48,6 +49,14 @@ public class SaltoJugador : MonoBehaviour
     void OnCollisionStay(Collision collision)
     {
         ComprobarSuelo(collision);
+    }
+
+    void OnCollisionExit(Collision collision)
+    {
+        if (collision.gameObject.CompareTag("Suelo") || collision.gameObject.name == "Suelo")
+        {
+            EstaEnSuelo = false;
+        }
     }
 
     void ComprobarSuelo(Collision collision)
@@ -62,6 +71,7 @@ public class SaltoJugador : MonoBehaviour
             if (contacto.normal.y > 0.5f && rb.linearVelocity.y <= 0.1f)
             {
                 contadorSaltos = 0;
+                EstaEnSuelo = true;
                 break;
             }
         }

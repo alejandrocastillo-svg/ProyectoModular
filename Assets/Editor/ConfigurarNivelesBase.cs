@@ -32,8 +32,21 @@ public static class ConfigurarNivelesBase
 
     private const string MAT_PRADERA = "Assets/Materials/Pradera.mat";
     private const string MAT_DESIERTO = "Assets/Materials/Desierto.mat";
-    private const string MAT_SABANA = "Assets/Materials/VegetacionMuerta.mat";
+    private const string MAT_SABANA = "Assets/Materials/CuevaSuelo.mat";
+    private const string TEX_ROCAS_CUEVA = "Assets/Texturas/Rocks017_1K-JPG_Color.jpg";
     private const string MAT_IRIS = "Assets/Materials/IrisMaterial.mat";
+
+    private const string FONDO_N1_CAPA1 = "Assets/Texturas/Fondos/Nivel1_Pradera/oru_jardin_capa1_lejana_f015.png";
+    private const string FONDO_N1_CAPA2 = "Assets/Texturas/Fondos/Nivel1_Pradera/oru_jardin_capa2_media_f045.png";
+    private const string FONDO_N1_CAPA3 = "Assets/Texturas/Fondos/Nivel1_Pradera/oru_jardin_capa3_cercana_f085.png";
+
+    private const string FONDO_N2_CAPA1 = "Assets/Texturas/Fondos/Nivel2_Desierto/nivel2_capa1_background.png";
+    private const string FONDO_N2_CAPA2 = "Assets/Texturas/Fondos/Nivel2_Desierto/nivel2_capa2_middleground.png";
+    private const string FONDO_N2_CAPA3 = "Assets/Texturas/Fondos/Nivel2_Desierto/nivel2_capa3_foreground.png";
+
+    private const string FONDO_N3_CAPA1 = "Assets/Texturas/Fondos/Nivel3_Sabana/oru_cueva_capa1_lejana_f015.png";
+    private const string FONDO_N3_CAPA2 = "Assets/Texturas/Fondos/Nivel3_Sabana/oru_cueva_capa2_media_f045.png";
+    private const string FONDO_N3_CAPA3 = "Assets/Texturas/Fondos/Nivel3_Sabana/oru_cueva_capa3_cercana_f085.png";
 
     [MenuItem("Herramientas/Configurar Escenas y Prefabs Base")]
     public static void EjecutarConfiguracionCompleta()
@@ -98,12 +111,11 @@ public static class ConfigurarNivelesBase
         AtaqueJugador atq = root.GetComponent<AtaqueJugador>();
         if (atq != null)
         {
-            atq.duracionAnimacionRapida = 1.05f;
-            atq.retardoDanioRapido = 0.45f;
-            atq.duracionAnimacionCarga = 2.25f;
-            atq.tiempoCargaGolpe1 = 0.45f;
-            atq.tiempoCargaGolpe2 = 0.95f;
-            atq.tiempoCargaGolpe360 = 1.45f;
+            atq.danioRapido = 1;
+            atq.momentoDanioRapido = 0.55f;
+            atq.danioCarga = 3;
+            atq.cooldownCarga = 3.2f;
+            atq.momentoDanioCarga = 0.90f;
         }
 
         if (fbxRigged != null)
@@ -564,8 +576,15 @@ public static class ConfigurarNivelesBase
             }
         }
 
-        // 2. Suelo sólido sin vacío inferior (superficie superior exacta en y = 0, profundidad 40)
-        ConfigurarSuelo(anchoSuelo, rutaMaterial);
+        // 2. Suelo sólido (en Nivel 2 con 3 agujeros saltables al inicio y arena del Boss sólida)
+        if (tipo == NivelTipo.Desierto)
+        {
+            ConfigurarSueloConAgujerosNivel2(anchoSuelo, rutaMaterial);
+        }
+        else
+        {
+            ConfigurarSuelo(anchoSuelo, rutaMaterial);
+        }
 
         // 3. Límites físicos izquierda y derecha para evitar caer al vacío
         ConfigurarLimitesMapa(anchoSuelo);
@@ -615,6 +634,8 @@ public static class ConfigurarNivelesBase
 
         if (tipo == NivelTipo.Pradera)
         {
+            MontarFondoParallaxNivel1();
+
             if (Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None).Length == 0 && prefabCrawler != null)
             {
                 InstanciarEnemigo(prefabCrawler, new Vector3(-10f, 1.35f, 0.5f), jugador.transform);
@@ -628,6 +649,8 @@ public static class ConfigurarNivelesBase
         }
         else if (tipo == NivelTipo.Desierto)
         {
+            MontarFondoParallaxNivel2();
+
             foreach (MovimientoInsecto v in Object.FindObjectsByType<MovimientoInsecto>(FindObjectsSortMode.None))
             {
                 Object.DestroyImmediate(v.gameObject);
@@ -635,8 +658,9 @@ public static class ConfigurarNivelesBase
 
             if (Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None).Length == 0 && prefabCrawler != null)
             {
-                InstanciarEnemigo(prefabCrawler, new Vector3(-20f, 1.35f, 0.5f), jugador.transform);
-                InstanciarEnemigo(prefabCrawler, new Vector3(0f, 1.35f, 0.5f), jugador.transform);
+                // Colocadas en el centro de los tramos seguros entre agujeros
+                InstanciarEnemigo(prefabCrawler, new Vector3(-27f, 1.35f, 0.5f), jugador.transform);
+                InstanciarEnemigo(prefabCrawler, new Vector3(-9f, 1.35f, 0.5f), jugador.transform);
             }
 
             BossGolemAI golem = Object.FindFirstObjectByType<BossGolemAI>();
@@ -654,6 +678,9 @@ public static class ConfigurarNivelesBase
         }
         else if (tipo == NivelTipo.Sabana)
         {
+            MontarFondoParallaxNivel3();
+            ConfigurarEstalactitasNivel3();
+
             foreach (EnemyCrawler c in Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None))
             {
                 Object.DestroyImmediate(c.gameObject);
@@ -706,20 +733,51 @@ public static class ConfigurarNivelesBase
             Object.DestroyImmediate(sueloAnterior);
         }
 
-        // Cubo de altura 10 en y = -5 (superficie en y = 0) y profundidad Z = 40 (de z=-20 a z=+20)
-        // para cubrir por completo todo el plano inferior de la cámara sin mostrar vacío.
+        // Suelo con superficie en y = 0, desde z = -18 (detrás de cámara) hasta z = +4 (justo delante del fondo parallax)
+        // y 40 unidades más ancho que los límites para que nunca se vea una esquina ni doble capa al saltar.
         GameObject suelo = GameObject.CreatePrimitive(PrimitiveType.Cube);
         suelo.name = "Suelo";
         suelo.tag = "Suelo";
-        suelo.transform.position = new Vector3(0f, -5f, 0f);
-        suelo.transform.localScale = new Vector3(ancho, 10f, 40f);
+        suelo.transform.position = new Vector3(0f, -5f, -7f);
+        suelo.transform.localScale = new Vector3(ancho + 40f, 10f, 22f);
 
-        Material mat = AssetDatabase.LoadAssetAtPath<Material>(rutaMaterial);
+        Material mat = rutaMaterial == MAT_SABANA
+            ? ObtenerOCrearMaterialSueloCueva()
+            : AssetDatabase.LoadAssetAtPath<Material>(rutaMaterial);
+
         if (mat != null)
         {
             Renderer r = suelo.GetComponent<Renderer>();
             if (r != null) r.sharedMaterial = mat;
         }
+    }
+
+    private static Material ObtenerOCrearMaterialSueloCueva()
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(MAT_SABANA);
+        if (mat == null)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, MAT_SABANA);
+        }
+
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(TEX_ROCAS_CUEVA);
+        if (tex != null)
+        {
+            mat.SetTexture("_BaseMap", tex);
+            mat.mainTexture = tex;
+            mat.SetTextureScale("_BaseMap", new Vector2(18f, 3f));
+            mat.mainTextureScale = new Vector2(18f, 3f);
+        }
+
+        // Tono azul pizarra oscuro a juego con las paredes y cristales de la cueva
+        Color tonoCueva = new Color(0.16f, 0.19f, 0.28f, 1f);
+        mat.SetColor("_BaseColor", tonoCueva);
+        mat.color = tonoCueva;
+        mat.SetFloat("_Smoothness", 0.15f);
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static void ConfigurarLimitesMapa(float ancho)
@@ -1072,6 +1130,333 @@ public static class ConfigurarNivelesBase
         }
 
         return encontrado;
+    }
+
+    [MenuItem("Herramientas/Aplicar Fondo Parallax (Nivel 1)")]
+    public static void AplicarSoloFondoNivel1()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        AssetDatabase.Refresh();
+        Scene escena = EditorSceneManager.OpenScene(RUTA_N1, OpenSceneMode.Single);
+        bool ok = MontarFondoParallaxNivel1();
+        EditorSceneManager.SaveScene(escena);
+
+        EditorUtility.DisplayDialog(
+            "Fondo Parallax Nivel 1",
+            ok
+                ? "Se han configurado las 3 capas de fondo parallax (lejana 0.15, media 0.45 y cercana 0.85) en Nivel1.\n\nPulsa Play para ver cómo avanza con el jugador."
+                : "No se encontraron las texturas del fondo en Assets/Texturas/Fondos/Nivel1_Pradera/.",
+            "¡Genial!"
+        );
+    }
+
+    [MenuItem("Herramientas/Aplicar Fondo Parallax (Nivel 2)")]
+    public static void AplicarSoloFondoNivel2()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        AssetDatabase.Refresh();
+        Scene escena = EditorSceneManager.OpenScene(RUTA_N2, OpenSceneMode.Single);
+        bool ok = MontarFondoParallaxNivel2();
+        EditorSceneManager.SaveScene(escena);
+
+        EditorUtility.DisplayDialog(
+            "Fondo Parallax Nivel 2",
+            ok
+                ? "Se han configurado las 3 capas de fondo parallax (background 0.18, middleground 0.60 y foreground 0.90) en Nivel2.\n\nPulsa Play para verlo en acción."
+                : "No se encontraron las texturas del fondo en Assets/Texturas/Fondos/Nivel2_Desierto/.",
+            "¡Genial!"
+        );
+    }
+
+    [MenuItem("Herramientas/Aplicar Fondo Parallax (Nivel 3)")]
+    public static void AplicarSoloFondoNivel3()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        AssetDatabase.Refresh();
+        Scene escena = EditorSceneManager.OpenScene(RUTA_N3, OpenSceneMode.Single);
+        bool ok = MontarFondoParallaxNivel3();
+        EditorSceneManager.SaveScene(escena);
+
+        EditorUtility.DisplayDialog(
+            "Fondo Parallax Nivel 3",
+            ok
+                ? "Se han configurado las 3 capas de fondo parallax (lejana 0.15, media 0.45 y cercana 0.85) en Nivel3.\n\nPulsa Play para verlo en acción."
+                : "No se encontraron las texturas del fondo en Assets/Texturas/Fondos/Nivel3_Sabana/.",
+            "¡Genial!"
+        );
+    }
+
+    private static bool MontarFondoParallaxNivel1()
+    {
+        return MontarFondoParallaxGenerico(
+            "FondoParallax_Nivel1",
+            FONDO_N1_CAPA1, 0.15f,
+            FONDO_N1_CAPA2, 0.45f,
+            FONDO_N1_CAPA3, 0.85f
+        );
+    }
+
+    private static bool MontarFondoParallaxNivel2()
+    {
+        return MontarFondoParallaxGenerico(
+            "FondoParallax_Nivel2",
+            FONDO_N2_CAPA1, 0.18f,
+            FONDO_N2_CAPA2, 0.60f,
+            FONDO_N2_CAPA3, 0.90f
+        );
+    }
+
+    private static bool MontarFondoParallaxNivel3()
+    {
+        return MontarFondoParallaxGenerico(
+            "FondoParallax_Nivel3",
+            FONDO_N3_CAPA1, 0.15f,
+            FONDO_N3_CAPA2, 0.45f,
+            FONDO_N3_CAPA3, 0.85f
+        );
+    }
+
+    private static bool MontarFondoParallaxGenerico(
+        string nombreContenedor,
+        string rutaCapa1, float factor1,
+        string rutaCapa2, float factor2,
+        string rutaCapa3, float factor3)
+    {
+        Sprite s1 = ImportarSpriteFondo(rutaCapa1);
+        Sprite s2 = ImportarSpriteFondo(rutaCapa2);
+        Sprite s3 = ImportarSpriteFondo(rutaCapa3);
+        if (s1 == null || s2 == null || s3 == null) return false;
+
+        EliminarSiExiste(nombreContenedor);
+
+        Camera cam = Camera.main;
+        GameObject jugador = GameObject.FindGameObjectWithTag("Player");
+        if (cam != null && jugador != null)
+        {
+            CameraFollow cf = cam.GetComponent<CameraFollow>();
+            Vector3 offset = cf != null ? cf.desplazamiento : new Vector3(0f, 3.0f, -10f);
+            Vector3 posCam = jugador.transform.position + offset;
+            if (cf != null && cf.usarLimites)
+            {
+                posCam.x = Mathf.Clamp(posCam.x, cf.limiteMinX, cf.limiteMaxX);
+            }
+            cam.transform.position = posCam;
+        }
+
+        float camX = cam != null ? cam.transform.position.x : 0f;
+        float centroY = 4.2f;
+
+        GameObject contenedor = new GameObject(nombreContenedor);
+        contenedor.transform.position = Vector3.zero;
+
+        // Colocadas inmediatamente detrás del borde posterior del Suelo (z = +4.0) y sin desplazamiento vertical
+        // para fundirse en un único horizonte limpio sin doble capa al saltar.
+        CrearCapaParallax(contenedor.transform, "Capa1_Lejana", s1, factor1, new Vector3(camX, centroY, 6.5f), 2.1f, -30, cam);
+        CrearCapaParallax(contenedor.transform, "Capa2_Media", s2, factor2, new Vector3(camX, centroY, 5.5f), 1.95f, -20, cam);
+        CrearCapaParallax(contenedor.transform, "Capa3_Cercana", s3, factor3, new Vector3(camX, centroY, 4.5f), 1.8f, -10, cam);
+
+        return true;
+    }
+
+    private static Sprite ImportarSpriteFondo(string ruta)
+    {
+        TextureImporter imp = AssetImporter.GetAtPath(ruta) as TextureImporter;
+        if (imp == null) return null;
+
+        bool cambio = false;
+        if (imp.textureType != TextureImporterType.Sprite) { imp.textureType = TextureImporterType.Sprite; cambio = true; }
+        if (imp.spriteImportMode != SpriteImportMode.Single) { imp.spriteImportMode = SpriteImportMode.Single; cambio = true; }
+        if (Mathf.Abs(imp.spritePixelsPerUnit - 120f) > 0.1f) { imp.spritePixelsPerUnit = 120f; cambio = true; }
+        if (imp.wrapMode != TextureWrapMode.Repeat) { imp.wrapMode = TextureWrapMode.Repeat; cambio = true; }
+        if (!imp.alphaIsTransparency) { imp.alphaIsTransparency = true; cambio = true; }
+        if (imp.maxTextureSize < 4096) { imp.maxTextureSize = 4096; cambio = true; }
+        if (imp.textureCompression != TextureImporterCompression.CompressedHQ)
+        {
+            imp.textureCompression = TextureImporterCompression.CompressedHQ;
+            cambio = true;
+        }
+
+        if (cambio) imp.SaveAndReimport();
+
+        return AssetDatabase.LoadAssetAtPath<Sprite>(ruta);
+    }
+
+    private static void CrearCapaParallax(Transform padre, string nombre, Sprite sprite, float factor, Vector3 posicion, float escala, int sortingOrder, Camera cam)
+    {
+        GameObject capaObj = new GameObject(nombre);
+        capaObj.transform.SetParent(padre, false);
+        capaObj.transform.position = posicion;
+
+        GameObject contentObj = new GameObject("content");
+        contentObj.transform.SetParent(capaObj.transform, false);
+        contentObj.transform.localPosition = Vector3.zero;
+        contentObj.transform.localScale = Vector3.one * escala;
+
+        SpriteRenderer sr = contentObj.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.sortingOrder = sortingOrder;
+
+        ParallaxLayer pl = capaObj.AddComponent<ParallaxLayer>();
+        pl.factor = factor;
+        pl.periodUnits = 32f * escala; // 3840 px / 120 ppu = 32 unidades base × escala
+        pl.content = contentObj.transform;
+        pl.targetCamera = cam;
+        pl.vertical = false;
+    }
+
+    private static void ConfigurarSueloConAgujerosNivel2(float ancho, string rutaMaterial)
+    {
+        EliminarSiExiste("Suelo");
+        EliminarSiExiste("SueloConAgujeros_Nivel2");
+        EliminarSiExiste("ZonaMuerteCaida");
+
+        GameObject contenedor = new GameObject("SueloConAgujeros_Nivel2");
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(rutaMaterial);
+
+        // 3 agujeros saltables de 4.5 unidades en la primera mitad del nivel;
+        // toda el área del BossGolem (+2.5 hasta +80) queda 100% sólida sin agujeros.
+        float[,] tramos = new float[,]
+        {
+            { -80f, -38f },   // Inicio jugador (-54)
+            { -33.5f, -20f }, // Tramo intermedio 1 (hormiga en -27)
+            { -15.5f, -2f },  // Tramo intermedio 2 (hormiga en -9)
+            { 2.5f, 80f }     // Arena completa del BossGolem (+38) y Bandera (+55)
+        };
+
+        for (int i = 0; i < tramos.GetLength(0); i++)
+        {
+            float inicio = tramos[i, 0];
+            float fin = tramos[i, 1];
+            float largo = fin - inicio;
+            float centroX = (inicio + fin) * 0.5f;
+
+            GameObject tramo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tramo.name = "Suelo";
+            tramo.tag = "Suelo";
+            tramo.transform.SetParent(contenedor.transform, false);
+            tramo.transform.position = new Vector3(centroX, -5f, -7f);
+            tramo.transform.localScale = new Vector3(largo, 10f, 22f);
+
+            if (mat != null)
+            {
+                Renderer r = tramo.GetComponent<Renderer>();
+                if (r != null) r.sharedMaterial = mat;
+            }
+        }
+
+        // Zona de muerte bajo los agujeros
+        GameObject zonaMuerte = new GameObject("ZonaMuerteCaida");
+        zonaMuerte.transform.position = new Vector3(0f, -7.5f, 0.5f);
+        BoxCollider box = zonaMuerte.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.size = new Vector3(ancho + 60f, 4f, 20f);
+        zonaMuerte.AddComponent<ZonaMuerteCaida>();
+    }
+
+    private static void ConfigurarEstalactitasNivel3()
+    {
+        EliminarSiExiste("Estalactitas_Nivel3");
+
+        const string rutaMalla = "Assets/Materials/MallaEstalactita.asset";
+        Mesh malla = AssetDatabase.LoadAssetAtPath<Mesh>(rutaMalla);
+        if (malla == null)
+        {
+            malla = Estalactita.CrearMallaPuntiaguda(0.45f, 2.5f, 6);
+            AssetDatabase.CreateAsset(malla, rutaMalla);
+        }
+
+        Material matCueva = ObtenerOCrearMaterialSueloCueva();
+        GameObject contenedor = new GameObject("Estalactitas_Nivel3");
+
+        // 7 estalactitas repartidas por la primera mitad de la cueva (lejos del BossPlanta en x = 38)
+        float[] posicionesX = { -44f, -36f, -28f, -20f, -12f, -4f, 4f };
+        for (int i = 0; i < posicionesX.Length; i++)
+        {
+            GameObject est = new GameObject("Estalactita_" + (i + 1));
+            est.transform.SetParent(contenedor.transform, false);
+            est.transform.position = new Vector3(posicionesX[i], 10.2f, 0.5f);
+
+            MeshFilter mf = est.AddComponent<MeshFilter>();
+            mf.sharedMesh = malla;
+
+            MeshRenderer mr = est.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = matCueva;
+
+            BoxCollider bc = est.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.center = new Vector3(0f, 1.25f, 0f);
+            bc.size = new Vector3(0.75f, 2.4f, 1.2f);
+
+            Estalactita script = est.AddComponent<Estalactita>();
+            script.velocidadCaida = 6.2f;
+            script.esperaInicialMin = 1.2f + (i % 3) * 0.6f;
+            script.esperaInicialMax = 4.5f + (i % 3) * 0.8f;
+            script.danio = 1;
+        }
+    }
+
+    [MenuItem("Herramientas/Aplicar Correcciones Visuales y Timing (Niveles 1, 2 y 3)")]
+    public static void AplicarCorreccionesVisualesYTiming()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        AssetDatabase.Refresh();
+
+        // 1. Actualizar daño y timing de ataques en Jugador.prefab
+        GameObject root = PrefabUtility.LoadPrefabContents(PREFAB_JUGADOR);
+        if (root != null)
+        {
+            AtaqueJugador atq = root.GetComponent<AtaqueJugador>();
+            if (atq != null)
+            {
+                atq.danioRapido = 1;
+                atq.momentoDanioRapido = 0.55f;
+                atq.danioCarga = 3;
+                atq.cooldownCarga = 3.2f;
+                atq.momentoDanioCarga = 0.90f;
+            }
+            PrefabUtility.SaveAsPrefabAsset(root, PREFAB_JUGADOR);
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        // 2. Nivel 1: suelo sin doble capa + parallax
+        Scene s1 = EditorSceneManager.OpenScene(RUTA_N1, OpenSceneMode.Single);
+        ConfigurarSuelo(100f, MAT_PRADERA);
+        MontarFondoParallaxNivel1();
+        EditorSceneManager.SaveScene(s1);
+
+        // 3. Nivel 2: suelo con 3 agujeros al inicio + zona de muerte + reubicar hormigas en tramos seguros
+        Scene s2 = EditorSceneManager.OpenScene(RUTA_N2, OpenSceneMode.Single);
+        ConfigurarSueloConAgujerosNivel2(120f, MAT_DESIERTO);
+        MontarFondoParallaxNivel2();
+        EnemyCrawler[] hormigasN2 = Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None);
+        float[] posSeguras = { -27f, -9f };
+        for (int i = 0; i < hormigasN2.Length && i < posSeguras.Length; i++)
+        {
+            hormigasN2[i].transform.position = new Vector3(posSeguras[i], 1.35f, 0.5f);
+        }
+        EditorSceneManager.SaveScene(s2);
+
+        // 4. Nivel 3: suelo oscuro de cueva + parallax + 7 estalactitas al principio
+        Scene s3 = EditorSceneManager.OpenScene(RUTA_N3, OpenSceneMode.Single);
+        ConfigurarSuelo(120f, MAT_SABANA);
+        MontarFondoParallaxNivel3();
+        ConfigurarEstalactitasNivel3();
+        EditorSceneManager.SaveScene(s3);
+
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog(
+            "Correcciones y Mecánicas aplicadas",
+            "Se han aplicado correctamente:\n- Ataque rápido = 1 PS / Ataque cargado = 3 PS (sin doble ataque fantasma)\n- Nivel 2: 3 agujeros saltables al inicio + muerte al caer + hormigas que evitan bordes\n- Nivel 3: 7 estalactitas puntiagudas que caen lentamente al principio de la cueva",
+            "¡Genial!"
+        );
     }
 
     private static void ConfigurarBuildSettings()

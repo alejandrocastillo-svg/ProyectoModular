@@ -49,6 +49,15 @@ public class ColisionJugador : MonoBehaviour
         hud.VincularJugador(this);
     }
 
+    public void Curar(int cantidad = 1)
+    {
+        if (cantidad <= 0 || VidaActual <= 0) return;
+
+        VidaActual = Mathf.Min(vidaMaxima, VidaActual + cantidad);
+        OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
+        Debug.Log("Jugador curado +" + cantidad + ". Vida actual: " + VidaActual + "/" + vidaMaxima);
+    }
+
     public void RecibirDanio(int cantidad)
     {
         RecibirDanio(cantidad, transform.position + Vector3.right, 0f, 0f);

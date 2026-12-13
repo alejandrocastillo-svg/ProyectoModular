@@ -7,35 +7,26 @@ public class AtaqueJugador : MonoBehaviour
 {
     [Header("Ataque rápido (Backspace)")]
     public int danioRapido = 1;
-    [Tooltip("Duración de la animación rápida (~1.08s a velocidad 2.5). No se puede repetir hasta que acabe.")]
-    public float duracionAnimacionRapida = 1.05f;
-    [Tooltip("Instante en el que impacta el daño durante el corte rápido.")]
-    public float retardoDanioRapido = 0.45f;
+    [Tooltip("Progreso normalizado (0..1) de la animación rápida en el que aplica el daño.")]
+    [Range(0.1f, 0.98f)] public float momentoDanioRapido = 0.55f;
+    public float duracionAnimacionRapida = 1.15f;
 
-    [Header("Ataque con carga (3x Enter — 2 golpes pequeños + giro 360°)")]
+    [Header("Ataque con carga (3x Enter — 3 PS justo al acabar la animación)")]
+    public int danioCarga = 3;
     public int pulsacionesNecesarias = 3;
     public float ventanaEntrePulsaciones = 0.5f;
-    public float cooldownCarga = 3.5f;
-    [Tooltip("Duración total de la animación cargada (~2.25s a velocidad 1.35).")]
-    public float duracionAnimacionCarga = 2.25f;
-
-    [Tooltip("Daño del 1.er golpe pequeño de la animación cargada.")]
-    public int danioCargaGolpe1 = 1;
-    public float tiempoCargaGolpe1 = 0.45f;
-
-    [Tooltip("Daño del 2.º golpe pequeño de la animación cargada.")]
-    public int danioCargaGolpe2 = 1;
-    public float tiempoCargaGolpe2 = 0.95f;
-
-    [Tooltip("Daño del golpe final en giro 360° (antes de acabar la animación).")]
-    public int danioCargaGolpe360 = 3;
-    public float tiempoCargaGolpe360 = 1.45f;
+    public float cooldownCarga = 3.2f;
+    [Tooltip("Progreso normalizado (0..1) de la animación 360° en el que aplica los 3 PS (0.90 = milésimas antes de terminar).")]
+    [Range(0.5f, 0.98f)] public float momentoDanioCarga = 0.90f;
 
     [Header("Alcance y Empuje")]
     public float alcance = 2.4f;
-    public float alcance360 = 3.2f;
+    public float alcance360 = 3.4f;
     public float empujeHormigaRapido = 6f;
     public float empujeHormiga360 = 9.5f;
+
+    private const string ESTADO_RAPIDO = "Standing Melee Combo Attack Ver_ 3";
+    private const string ESTADO_CARGA = "Standing Melee Attack 360 High";
 
     private Collider col;
     private Animator anim;
@@ -90,10 +81,9 @@ public class AtaqueJugador : MonoBehaviour
 
         bool enSuelo = salto == null || salto.EstaEnSuelo;
 
-        // No se puede atacar mientras está en el aire ni mientras se reproduce otra animación de ataque
         if (!enSuelo || enAnimacionAtaque)
         {
-            if (!enSuelo) contadorPulsaciones = 0;
+            contadorPulsaciones = 0;
             return;
         }
 
@@ -131,7 +121,6 @@ public class AtaqueJugador : MonoBehaviour
             return;
         }
 
-        siguienteRapido = Time.time + duracionAnimacionRapida;
         enAnimacionAtaque = true;
 
         if (anim != null)
@@ -151,8 +140,8 @@ public class AtaqueJugador : MonoBehaviour
             return;
         }
 
-        siguienteCarga = Time.time + cooldownCarga;
         enAnimacionAtaque = true;
+        siguienteCarga = Time.time + cooldownCarga;
 
         if (anim != null)
         {
@@ -165,45 +154,117 @@ public class AtaqueJugador : MonoBehaviour
 
     IEnumerator SecuenciaAtaqueRapido()
     {
-        if (retardoDanioRapido > 0f)
+        if (anim != null)
         {
-            yield return new WaitForSeconds(retardoDanioRapido);
+            float esperaEntrada = 0f;
+            while (!anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_RAPIDO) && esperaEntrada < 0.4f)
+            {
+                esperaEntrada += Time.deltaTime;
+                yield return null;
+            }
+
+            bool danioAplicado = false;
+            float tiempoSeguridad = 0f;
+            while (tiempoSeguridad < 2.5f)
+            {
+                AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
+                if (!info.IsName(ESTADO_RAPIDO))
+                {
+                    if (!danioAplicado)
+                    {
+                        GolpearFrontal(danioRapido);
+                        danioAplicado = true;
+                    }
+                    break;
+                }
+
+                if (!danioAplicado && info.normalizedTime >= momentoDanioRapido)
+                {
+                    GolpearFrontal(danioRapido);
+                    danioAplicado = true;
+                }
+
+                if (info.normalizedTime >= 0.98f)
+                {
+                    break;
+                }
+
+                tiempoSeguridad += Time.deltaTime;
+                yield return null;
+            }
+        }
+        else
+        {
+            yield return new WaitForSeconds(0.4f);
+            GolpearFrontal(danioRapido);
+            yield return new WaitForSeconds(0.5f);
         }
 
-        GolpearFrontal(danioRapido);
-
-        float restante = Mathf.Max(0f, duracionAnimacionRapida - retardoDanioRapido);
-        if (restante > 0f)
-        {
-            yield return new WaitForSeconds(restante);
-        }
-
+        yield return new WaitForSeconds(0.12f);
+        siguienteRapido = Time.time + 0.08f;
         enAnimacionAtaque = false;
     }
 
     IEnumerator SecuenciaAtaqueCargado()
     {
-        // Golpe 1 (pequeño: 1 PS)
-        if (tiempoCargaGolpe1 > 0f)
-            yield return new WaitForSeconds(tiempoCargaGolpe1);
-        GolpearFrontal(danioCargaGolpe1);
+        if (anim != null)
+        {
+            // Esperar a que el Animator entre realmente en el estado de ataque 360°
+            float esperaEntrada = 0f;
+            while (!anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_CARGA) && esperaEntrada < 0.4f)
+            {
+                esperaEntrada += Time.deltaTime;
+                yield return null;
+            }
 
-        // Golpe 2 (pequeño: 1 PS)
-        float espera2 = Mathf.Max(0f, tiempoCargaGolpe2 - tiempoCargaGolpe1);
-        if (espera2 > 0f)
-            yield return new WaitForSeconds(espera2);
-        GolpearFrontal(danioCargaGolpe2);
+            bool danioAplicado = false;
+            float tiempoSeguridad = 0f;
+            while (tiempoSeguridad < 3.5f)
+            {
+                AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
+                if (!info.IsName(ESTADO_CARGA))
+                {
+                    // Si ya salió del estado y no se había aplicado el golpe, aplicarlo aquí
+                    if (!danioAplicado)
+                    {
+                        Golpear360(danioCarga);
+                        danioAplicado = true;
+                    }
+                    break;
+                }
 
-        // Golpe 3 (giro 360°: 3 PS justo antes de terminar la animación)
-        float espera3 = Mathf.Max(0f, tiempoCargaGolpe360 - tiempoCargaGolpe2);
-        if (espera3 > 0f)
-            yield return new WaitForSeconds(espera3);
-        Golpear360(danioCargaGolpe360);
+                // Aplica los 3 PS exactamente al 90% de la animación (milésimas antes de terminar)
+                if (!danioAplicado && info.normalizedTime >= momentoDanioCarga)
+                {
+                    Golpear360(danioCarga);
+                    danioAplicado = true;
+                }
 
-        float restante = Mathf.Max(0f, duracionAnimacionCarga - tiempoCargaGolpe360);
-        if (restante > 0f)
-            yield return new WaitForSeconds(restante);
+                if (info.normalizedTime >= 0.99f)
+                {
+                    break;
+                }
 
+                tiempoSeguridad += Time.deltaTime;
+                yield return null;
+            }
+
+            // Esperar a que termine la transición de vuelta a Idle para impedir ataques rápidos fantasma
+            float esperaSalida = 0f;
+            while ((anim.IsInTransition(0) || anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_CARGA)) && esperaSalida < 0.6f)
+            {
+                esperaSalida += Time.deltaTime;
+                yield return null;
+            }
+        }
+        else
+        {
+            yield return new WaitForSeconds(1.2f);
+            Golpear360(danioCarga);
+            yield return new WaitForSeconds(0.2f);
+        }
+
+        siguienteRapido = Time.time + 0.25f;
         enAnimacionAtaque = false;
     }
 
@@ -217,7 +278,7 @@ public class AtaqueJugador : MonoBehaviour
     {
         if (col == null) return;
         Vector3 centro = col.bounds.center;
-        Vector3 mitad = new Vector3(alcance360, col.bounds.extents.y + 0.3f, 2f);
+        Vector3 mitad = new Vector3(alcance360, col.bounds.extents.y + 0.4f, 2.2f);
         AplicarDanioEnCaja(centro, mitad, danio, empujeHormiga360);
     }
 
@@ -235,7 +296,6 @@ public class AtaqueJugador : MonoBehaviour
             {
                 objetivo.RecibirDanio(danio);
 
-                // Desplazar hacia atrás a los enemigos terrestres básicos (Hormigas) al recibir impacto
                 EnemyCrawler hormiga = c.GetComponentInParent<EnemyCrawler>();
                 if (hormiga != null)
                 {

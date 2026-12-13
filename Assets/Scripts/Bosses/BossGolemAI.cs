@@ -9,8 +9,11 @@ public class BossGolemAI : MonoBehaviour, IDaniable
 
     [Header("Movimiento")]
     public float velocidad = 3.5f;
+    public float velocidadPatrulla = 2.2f;
     public float distanciaDeteccion = 35f;
     public float distanciaAtaque = 5f;
+    [Tooltip("Distancia de seguridad para detectar bordes/agujeros y no caer nunca.")]
+    public float distanciaDeteccionBorde = 2.4f;
 
     [Header("Rotación visual")]
     [Tooltip("Transform del modelo 3D hijo. Si se deja vacío, se busca automáticamente el primer hijo.")]
@@ -70,6 +73,7 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     private bool enSuelo = true;
     private bool derrotado = false;
     private float direccionActual = -1f;
+    private float direccionPatrulla = -1f;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
 
@@ -131,16 +135,18 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         }
 
         float distancia = Mathf.Abs(jugador.position.x - transform.position.x);
+        float dirJugador = Mathf.Sign(jugador.position.x - transform.position.x);
 
-        if (distancia > distanciaDeteccion)
+        // Si el jugador está fuera de su zona o al otro lado de un agujero, el Boss patrulla su arena sin caer
+        if (distancia > distanciaDeteccion || HayAgujeroHastaJugador(jugador.position.x - transform.position.x))
         {
-            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            PatrullarArena();
             return;
         }
 
         if (distancia > distanciaAtaque)
         {
-            PerseguirJugador();
+            PerseguirJugador(dirJugador);
         }
         else
         {
@@ -149,11 +155,74 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         }
     }
 
-    void PerseguirJugador()
+    void PatrullarArena()
     {
-        float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        if (!HaySueloEnDireccion(direccionPatrulla, distanciaDeteccionBorde) || HayParedEnDireccion(direccionPatrulla))
+        {
+            direccionPatrulla = -direccionPatrulla;
+        }
+
+        if (!HaySueloEnDireccion(direccionPatrulla, distanciaDeteccionBorde))
+        {
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            return;
+        }
+
+        direccionActual = direccionPatrulla;
+        rb.linearVelocity = new Vector3(direccionPatrulla * velocidadPatrulla, rb.linearVelocity.y, 0f);
+    }
+
+    void PerseguirJugador(float direccion)
+    {
+        if (!HaySueloEnDireccion(direccion, distanciaDeteccionBorde))
+        {
+            PatrullarArena();
+            return;
+        }
+
         direccionActual = direccion;
         rb.linearVelocity = new Vector3(direccion * velocidad, rb.linearVelocity.y, 0f);
+    }
+
+    bool HayAgujeroHastaJugador(float diferenciaX)
+    {
+        float dist = Mathf.Min(Mathf.Abs(diferenciaX), distanciaDeteccion);
+        float dir = Mathf.Sign(diferenciaX);
+        int pasos = Mathf.Clamp(Mathf.CeilToInt(dist / 2.0f), 1, 16);
+        for (int i = 1; i <= pasos; i++)
+        {
+            float d = (dist * i) / pasos;
+            if (!HaySueloEnDireccion(dir, d)) return true;
+        }
+        return false;
+    }
+
+    bool HaySueloEnDireccion(float dirX, float alcanceX)
+    {
+        Vector3 origen = new Vector3(transform.position.x + dirX * alcanceX, transform.position.y + 1.5f, transform.position.z);
+        RaycastHit[] hits = Physics.RaycastAll(origen, Vector3.down, 4.5f);
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider != null && (hit.collider.CompareTag("Suelo") || hit.collider.gameObject.name.StartsWith("Suelo")))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool HayParedEnDireccion(float dirX)
+    {
+        Vector3 origen = new Vector3(transform.position.x, transform.position.y + 1.5f, transform.position.z);
+        RaycastHit[] hits = Physics.RaycastAll(origen, Vector3.right * dirX, 2.5f);
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider != null && hit.collider.gameObject.name.StartsWith("Limite"))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void RecibirDanio(int cantidad)
@@ -301,7 +370,8 @@ public class BossGolemAI : MonoBehaviour, IDaniable
 
             while (tiempo < duracionMachetazo)
             {
-                rb.linearVelocity = new Vector3(direccion * velocidadMachetazo, rb.linearVelocity.y, 0f);
+                float vx = HaySueloEnDireccion(direccion, distanciaDeteccionBorde) ? direccion * velocidadMachetazo : 0f;
+                rb.linearVelocity = new Vector3(vx, rb.linearVelocity.y, 0f);
                 ComprobarDanioCuerpo(danioMachetazo, 0.4f, empujeMachetazoX, empujeMachetazoY);
 
                 tiempo += Time.fixedDeltaTime;
@@ -323,7 +393,10 @@ public class BossGolemAI : MonoBehaviour, IDaniable
 
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
         direccionActual = direccion;
-        rb.linearVelocity = new Vector3(direccion * velocidadSaltoHorizontal, fuerzaSalto, 0f);
+
+        // Solo salta en horizontal si hay suelo sólido en el punto de aterrizaje (nunca hacia un agujero)
+        float vxSalto = HaySueloEnDireccion(direccion, 7f) ? direccion * velocidadSaltoHorizontal : 0f;
+        rb.linearVelocity = new Vector3(vxSalto, fuerzaSalto, 0f);
         enSuelo = false;
 
         yield return new WaitForSeconds(0.15f);
@@ -331,6 +404,10 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         float tiempoAire = 0f;
         while (!enSuelo && tiempoAire < maxTiempoSalto)
         {
+            if (Mathf.Abs(rb.linearVelocity.x) > 0.1f && !HaySueloEnDireccion(Mathf.Sign(rb.linearVelocity.x), distanciaDeteccionBorde))
+            {
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+            }
             ComprobarDanioCuerpo(danioSalto, 0.2f, empujeSaltoX, empujeSaltoY);
             tiempoAire += Time.deltaTime;
             yield return null;
@@ -355,6 +432,11 @@ public class BossGolemAI : MonoBehaviour, IDaniable
 
         while (tiempo < duracionCarga)
         {
+            if (!HaySueloEnDireccion(direccion, distanciaDeteccionBorde))
+            {
+                rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+                break;
+            }
             rb.linearVelocity = new Vector3(direccion * velocidadCarga, rb.linearVelocity.y, 0f);
             ComprobarDanioCuerpo(danioCarga, 0.5f, empujeCargaX, empujeCargaY);
 

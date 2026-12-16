@@ -57,7 +57,7 @@ public static class ConfigurarNivelesBase
         ConfigurarRigYPrefabJugador();
         ConfigurarPrefabsEnemigos();
         ConfigurarMenuPrincipal();
-        ConfigurarNivel(RUTA_N1, "Nivel2", MAT_PRADERA, 100f, NivelTipo.Pradera);
+        ConfigurarNivel(RUTA_N1, "Nivel2", MAT_PRADERA, 150f, NivelTipo.Pradera);
         ConfigurarNivel(RUTA_N2, "Nivel3", MAT_DESIERTO, 120f, NivelTipo.Desierto);
         ConfigurarNivel(RUTA_N3, "MenuPrincipal", MAT_SABANA, 120f, NivelTipo.Sabana);
         ConfigurarBuildSettings();
@@ -112,10 +112,14 @@ public static class ConfigurarNivelesBase
         if (atq != null)
         {
             atq.danioRapido = 1;
-            atq.momentoDanioRapido = 0.55f;
+            atq.ventanaInicioRapido = 0.25f;
+            atq.ventanaFinRapido = 0.85f;
+            atq.radioHojaRapida = 0.8f;
             atq.danioCarga = 3;
             atq.cooldownCarga = 3.2f;
-            atq.momentoDanioCarga = 0.90f;
+            atq.ventanaInicioCarga = 0.55f;
+            atq.ventanaFinCarga = 0.90f;
+            atq.radioHojaCarga = 1.15f;
         }
 
         if (fbxRigged != null)
@@ -636,15 +640,24 @@ public static class ConfigurarNivelesBase
         {
             MontarFondoParallaxNivel1();
 
-            if (Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None).Length == 0 && prefabCrawler != null)
+            // Sin murciélagos en Nivel 1
+            foreach (MovimientoInsecto v in Object.FindObjectsByType<MovimientoInsecto>(FindObjectsSortMode.None))
             {
-                InstanciarEnemigo(prefabCrawler, new Vector3(-10f, 1.35f, 0.5f), jugador.transform);
-                InstanciarEnemigo(prefabCrawler, new Vector3(15f, 1.35f, 0.5f), jugador.transform);
+                Object.DestroyImmediate(v.gameObject);
             }
-            if (Object.FindObjectsByType<MovimientoInsecto>(FindObjectsSortMode.None).Length == 0 && prefabVolador != null)
+
+            // 5 hormigas repartidas a lo largo del Nivel 1 ampliado (150 unidades)
+            foreach (EnemyCrawler c in Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None))
             {
-                InstanciarEnemigo(prefabVolador, new Vector3(0f, 5.5f, 0.5f), jugador.transform);
-                InstanciarEnemigo(prefabVolador, new Vector3(25f, 5.5f, 0.5f), jugador.transform);
+                Object.DestroyImmediate(c.gameObject);
+            }
+            if (prefabCrawler != null)
+            {
+                float[] posHormigasN1 = { -44f, -18f, 8f, 34f, 54f };
+                foreach (float px in posHormigasN1)
+                {
+                    InstanciarEnemigo(prefabCrawler, new Vector3(px, 1.35f, 0.5f), jugador.transform);
+                }
             }
         }
         else if (tipo == NivelTipo.Desierto)
@@ -831,22 +844,86 @@ public static class ConfigurarNivelesBase
 
     private static void AsegurarBandera(float posX, string siguienteEscena, IrisTransicion iris)
     {
-        GameObject bandera = GameObject.Find("Bandera");
-        if (bandera == null)
+        // Reconstruir siempre con el modelo low-poly de bandera de checkpoint
+        EliminarSiExiste("Bandera");
+
+        const string rutaMallaTela = "Assets/Materials/MallaBandera.asset";
+        Mesh mallaTela = AssetDatabase.LoadAssetAtPath<Mesh>(rutaMallaTela);
+        if (mallaTela == null)
         {
-            bandera = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            bandera.name = "Bandera";
-            bandera.transform.localScale = new Vector3(0.4f, 4f, 0.4f);
-            BoxCollider bc = bandera.GetComponent<BoxCollider>();
-            if (bc != null) bc.isTrigger = true;
+            mallaTela = CambioNivel.CrearMallaTelaBandera(2.1f, 1.15f);
+            AssetDatabase.CreateAsset(mallaTela, rutaMallaTela);
         }
 
-        bandera.transform.position = new Vector3(posX, 2f, 0.5f);
+        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
-        CambioNivel cn = bandera.GetComponent<CambioNivel>();
-        if (cn == null) cn = bandera.AddComponent<CambioNivel>();
+        Material matPiedra = ObtenerOCrearMaterialSimple("Assets/Materials/BanderaPiedra.mat", shader, new Color(0.28f, 0.30f, 0.34f, 1f));
+        Material matMastil = ObtenerOCrearMaterialSimple("Assets/Materials/BanderaMastil.mat", shader, new Color(0.72f, 0.72f, 0.76f, 1f));
+        Material matDorado = ObtenerOCrearMaterialSimple("Assets/Materials/BanderaDorado.mat", shader, new Color(0.95f, 0.78f, 0.22f, 1f));
+        Material matTela = ObtenerOCrearMaterialSimple("Assets/Materials/BanderaTela.mat", shader, new Color(0.18f, 0.88f, 0.35f, 1f));
+
+        GameObject bandera = new GameObject("Bandera");
+        bandera.transform.position = new Vector3(posX, 0f, 0.5f);
+
+        BoxCollider trigger = bandera.AddComponent<BoxCollider>();
+        trigger.isTrigger = true;
+        trigger.center = new Vector3(0f, 2.2f, 0f);
+        trigger.size = new Vector3(1.8f, 4.4f, 2.5f);
+
+        // 1. Pedestal de piedra
+        GameObject basePiedra = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        basePiedra.name = "BasePiedra";
+        basePiedra.transform.SetParent(bandera.transform, false);
+        basePiedra.transform.localPosition = new Vector3(0f, 0.15f, 0f);
+        basePiedra.transform.localScale = new Vector3(1.1f, 0.15f, 1.1f);
+        Object.DestroyImmediate(basePiedra.GetComponent<Collider>());
+        basePiedra.GetComponent<Renderer>().sharedMaterial = matPiedra;
+
+        // 2. Mástil
+        GameObject mastil = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        mastil.name = "Mastil";
+        mastil.transform.SetParent(bandera.transform, false);
+        mastil.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+        mastil.transform.localScale = new Vector3(0.14f, 2.15f, 0.14f);
+        Object.DestroyImmediate(mastil.GetComponent<Collider>());
+        mastil.GetComponent<Renderer>().sharedMaterial = matMastil;
+
+        // 3. Remate dorado superior
+        GameObject punta = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        punta.name = "PuntaMastil";
+        punta.transform.SetParent(bandera.transform, false);
+        punta.transform.localPosition = new Vector3(0f, 4.4f, 0f);
+        punta.transform.localScale = Vector3.one * 0.34f;
+        Object.DestroyImmediate(punta.GetComponent<Collider>());
+        punta.GetComponent<Renderer>().sharedMaterial = matDorado;
+
+        // 4. Tela low-poly del estandarte (cambia de rojo a verde según el Boss y ondea)
+        GameObject tela = new GameObject("TelaBandera");
+        tela.transform.SetParent(bandera.transform, false);
+        tela.transform.localPosition = new Vector3(0.05f, 3.1f, 0f);
+        MeshFilter mf = tela.AddComponent<MeshFilter>();
+        mf.sharedMesh = mallaTela;
+        MeshRenderer mrTela = tela.AddComponent<MeshRenderer>();
+        mrTela.sharedMaterial = matTela;
+
+        CambioNivel cn = bandera.AddComponent<CambioNivel>();
         cn.nombreEscena = siguienteEscena;
         cn.iris = iris;
+        cn.rendererTelaBandera = mrTela;
+    }
+
+    private static Material ObtenerOCrearMaterialSimple(string ruta, Shader shader, Color color)
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(ruta);
+        if (mat == null)
+        {
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, ruta);
+        }
+        mat.SetColor("_BaseColor", color);
+        mat.color = color;
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static void InstanciarEnemigo(GameObject prefab, Vector3 posicion, Transform jugador)
@@ -1409,7 +1486,7 @@ public static class ConfigurarNivelesBase
 
         AssetDatabase.Refresh();
 
-        // 1. Actualizar daño y timing de ataques en Jugador.prefab
+        // 1. Actualizar timing de ataques en Jugador.prefab y radio de impacto en InsectoVolador.prefab
         GameObject root = PrefabUtility.LoadPrefabContents(PREFAB_JUGADOR);
         if (root != null)
         {
@@ -1417,25 +1494,74 @@ public static class ConfigurarNivelesBase
             if (atq != null)
             {
                 atq.danioRapido = 1;
-                atq.momentoDanioRapido = 0.55f;
+                atq.ventanaInicioRapido = 0.25f;
+                atq.ventanaFinRapido = 0.85f;
+                atq.radioHojaRapida = 0.8f;
                 atq.danioCarga = 3;
                 atq.cooldownCarga = 3.2f;
-                atq.momentoDanioCarga = 0.90f;
+                atq.ventanaInicioCarga = 0.55f;
+                atq.ventanaFinCarga = 0.90f;
+                atq.radioHojaCarga = 1.15f;
             }
             PrefabUtility.SaveAsPrefabAsset(root, PREFAB_JUGADOR);
             PrefabUtility.UnloadPrefabContents(root);
         }
 
-        // 2. Nivel 1: suelo sin doble capa + parallax
+        GameObject volRoot = PrefabUtility.LoadPrefabContents(PREFAB_VOLADOR);
+        if (volRoot != null)
+        {
+            SphereCollider sc = volRoot.GetComponent<SphereCollider>();
+            if (sc != null)
+            {
+                sc.radius = 0.7f;
+                sc.center = Vector3.zero;
+            }
+            PrefabUtility.SaveAsPrefabAsset(volRoot, PREFAB_VOLADOR);
+            PrefabUtility.UnloadPrefabContents(volRoot);
+        }
+
+        // 2. Nivel 1 ampliado (150u): sin murciélagos, 5 hormigas, nueva bandera low-poly y parallax
         Scene s1 = EditorSceneManager.OpenScene(RUTA_N1, OpenSceneMode.Single);
-        ConfigurarSuelo(100f, MAT_PRADERA);
+        ConfigurarSuelo(150f, MAT_PRADERA);
+        ConfigurarLimitesMapa(150f);
+        GameObject jugN1 = GameObject.FindGameObjectWithTag("Player");
+        if (jugN1 != null) jugN1.transform.position = new Vector3(-69f, 0.05f, 0.5f);
+        Camera camN1 = Camera.main;
+        if (camN1 != null)
+        {
+            CameraFollow cf1 = camN1.GetComponent<CameraFollow>();
+            if (cf1 != null)
+            {
+                cf1.limiteMinX = -65f;
+                cf1.limiteMaxX = 65f;
+            }
+        }
+        foreach (MovimientoInsecto v in Object.FindObjectsByType<MovimientoInsecto>(FindObjectsSortMode.None))
+        {
+            Object.DestroyImmediate(v.gameObject);
+        }
+        foreach (EnemyCrawler c in Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None))
+        {
+            Object.DestroyImmediate(c.gameObject);
+        }
+        GameObject prefabHormiga = AssetDatabase.LoadAssetAtPath<GameObject>(PREFAB_CRAWLER);
+        if (prefabHormiga != null && jugN1 != null)
+        {
+            float[] posHormigasN1 = { -44f, -18f, 8f, 34f, 54f };
+            foreach (float px in posHormigasN1)
+            {
+                InstanciarEnemigo(prefabHormiga, new Vector3(px, 1.35f, 0.5f), jugN1.transform);
+            }
+        }
         MontarFondoParallaxNivel1();
+        AsegurarBandera(70f, "Nivel2", Object.FindFirstObjectByType<IrisTransicion>());
         EditorSceneManager.SaveScene(s1);
 
-        // 3. Nivel 2: suelo con 3 agujeros al inicio + zona de muerte + reubicar hormigas en tramos seguros
+        // 3. Nivel 2: agujeros + parallax + nueva bandera low-poly
         Scene s2 = EditorSceneManager.OpenScene(RUTA_N2, OpenSceneMode.Single);
         ConfigurarSueloConAgujerosNivel2(120f, MAT_DESIERTO);
         MontarFondoParallaxNivel2();
+        AsegurarBandera(55f, "Nivel3", Object.FindFirstObjectByType<IrisTransicion>());
         EnemyCrawler[] hormigasN2 = Object.FindObjectsByType<EnemyCrawler>(FindObjectsSortMode.None);
         float[] posSeguras = { -27f, -9f };
         for (int i = 0; i < hormigasN2.Length && i < posSeguras.Length; i++)
@@ -1444,17 +1570,18 @@ public static class ConfigurarNivelesBase
         }
         EditorSceneManager.SaveScene(s2);
 
-        // 4. Nivel 3: suelo oscuro de cueva + parallax + 7 estalactitas al principio
+        // 4. Nivel 3: suelo oscuro + parallax + estalactitas + nueva bandera low-poly
         Scene s3 = EditorSceneManager.OpenScene(RUTA_N3, OpenSceneMode.Single);
         ConfigurarSuelo(120f, MAT_SABANA);
         MontarFondoParallaxNivel3();
         ConfigurarEstalactitasNivel3();
+        AsegurarBandera(55f, "MenuPrincipal", Object.FindFirstObjectByType<IrisTransicion>());
         EditorSceneManager.SaveScene(s3);
 
         AssetDatabase.SaveAssets();
         EditorUtility.DisplayDialog(
             "Correcciones y Mecánicas aplicadas",
-            "Se han aplicado correctamente:\n- Ataque rápido = 1 PS / Ataque cargado = 3 PS (sin doble ataque fantasma)\n- Nivel 2: 3 agujeros saltables al inicio + muerte al caer + hormigas que evitan bordes\n- Nivel 3: 7 estalactitas puntiagudas que caen lentamente al principio de la cueva",
+            "Todo actualizado:\n- Timing de ataque sincronizado (80% rápido / 85% cargado)\n- Nueva bandera low-poly de checkpoint en los 3 niveles\n- Nivel 1 ampliado (150u), sin murciélagos y con 5 hormigas\n- Hitbox ligeramente más cómoda para golpear murciélagos",
             "¡Genial!"
         );
     }

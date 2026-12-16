@@ -33,13 +33,14 @@ public class MovimientoInsecto : MonoBehaviour
     public float fuerzaSeparacion = 6f;
 
     [Header("Placaje (Embestida -> Retroceso -> Espera)")]
-    public float alturaMinimaAtaque = 1.7f;
-    public float tiempoPreparacion = 0.35f;
-    public float velocidadPlacaje = 13f;
-    public float duracionPlacaje = 0.45f;
-    public float velocidadRetroceso = 8.5f;
+    public float alturaMinimaAtaque = 1.35f;
+    public float tiempoPreparacion = 0.4f;
+    public float velocidadPlacaje = 10.5f;
+    public float duracionPlacaje = 0.5f;
+    public float radioDanioJugador = 0.65f;
+    public float velocidadRetroceso = 8f;
     public float duracionRetroceso = 0.55f;
-    public float tiempoEspera = 0.5f;
+    public float tiempoEspera = 0.55f;
     public int danioPlacaje = 1;
 
     [Header("Rotación visual")]
@@ -250,10 +251,11 @@ public class MovimientoInsecto : MonoBehaviour
 
         rb.linearVelocity = new Vector3(vel.x, vel.y, 0f);
 
-        // Comprobar golpe al jugador durante el placaje
-        if (!impactoRealizado && col != null)
+        // Comprobar golpe al jugador solo cuando el cuerpo real del murciélago está encima (radio compacto)
+        if (!impactoRealizado)
         {
-            Collider[] hits = Physics.OverlapSphere(col.bounds.center, col.bounds.extents.magnitude * 0.85f);
+            float radio = radioDanioJugador > 0.1f ? radioDanioJugador : 0.65f;
+            Collider[] hits = Physics.OverlapSphere(transform.position, radio);
             foreach (Collider h in hits)
             {
                 if (h.CompareTag("Player"))

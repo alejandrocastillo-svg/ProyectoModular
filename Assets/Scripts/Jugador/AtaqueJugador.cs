@@ -7,21 +7,24 @@ public class AtaqueJugador : MonoBehaviour
 {
     [Header("Ataque rápido (Backspace)")]
     public int danioRapido = 1;
-    [Tooltip("Progreso normalizado (0..1) de la animación rápida en el que aplica el daño.")]
-    [Range(0.1f, 0.98f)] public float momentoDanioRapido = 0.55f;
-    public float duracionAnimacionRapida = 1.15f;
+    [Range(0.05f, 0.9f)] public float ventanaInicioRapido = 0.25f;
+    [Range(0.2f, 0.95f)] public float ventanaFinRapido = 0.85f;
+    public float radioHojaRapida = 0.8f;
 
-    [Header("Ataque con carga (3x Enter — 3 PS justo al acabar la animación)")]
+    [Header("Ataque con carga (3x Enter — 3 PS en el giro 360° final)")]
     public int danioCarga = 3;
     public int pulsacionesNecesarias = 3;
     public float ventanaEntrePulsaciones = 0.5f;
     public float cooldownCarga = 3.2f;
-    [Tooltip("Progreso normalizado (0..1) de la animación 360° en el que aplica los 3 PS (0.90 = milésimas antes de terminar).")]
-    [Range(0.5f, 0.98f)] public float momentoDanioCarga = 0.90f;
+    [Range(0.2f, 0.9f)] public float ventanaInicioCarga = 0.55f;
+    [Range(0.5f, 0.96f)] public float ventanaFinCarga = 0.90f;
+    public float radioHojaCarga = 1.15f;
 
-    [Header("Alcance y Empuje")]
-    public float alcance = 2.4f;
-    public float alcance360 = 3.4f;
+    [Header("Referencia de espada y empuje")]
+    [Tooltip("Opcional: si se deja vacío, busca automáticamente 'blublu_espada' y calcula la punta exacta de su malla.")]
+    public Transform origenHoja;
+    public Transform puntaEspada;
+    public float extensionExtraPunta = 0.35f;
     public float empujeHormigaRapido = 6f;
     public float empujeHormiga360 = 9.5f;
 
@@ -35,9 +38,24 @@ public class AtaqueJugador : MonoBehaviour
     private float siguienteRapido = 0f;
     private float siguienteCarga = 0f;
     private bool enAnimacionAtaque = false;
+    private bool hojaActivaDebug = false;
     private float direccion = 1f;
     private int contadorPulsaciones = 0;
     private float ultimaPulsacion = -10f;
+
+    void Awake()
+    {
+        // Valores seguros ante prefabs antiguos sin estos campos serializados
+        if (danioRapido <= 0) danioRapido = 1;
+        if (danioCarga <= 0) danioCarga = 3;
+        if (ventanaInicioRapido <= 0f || ventanaInicioRapido >= 0.85f) ventanaInicioRapido = 0.25f;
+        if (ventanaFinRapido <= ventanaInicioRapido) ventanaFinRapido = 0.85f;
+        if (ventanaInicioCarga <= 0f || ventanaInicioCarga >= 0.88f) ventanaInicioCarga = 0.55f;
+        if (ventanaFinCarga <= ventanaInicioCarga) ventanaFinCarga = 0.90f;
+        if (radioHojaRapida <= 0.1f) radioHojaRapida = 0.8f;
+        if (radioHojaCarga <= 0.1f) radioHojaCarga = 1.15f;
+        if (extensionExtraPunta <= 0f) extensionExtraPunta = 0.35f;
+    }
 
     void Start()
     {
@@ -58,6 +76,65 @@ public class AtaqueJugador : MonoBehaviour
         {
             anim = anims[0];
         }
+
+        ConfigurarReferenciaPuntaEspada();
+    }
+
+    void ConfigurarReferenciaPuntaEspada()
+    {
+        if (origenHoja != null && puntaEspada != null) return;
+
+        Transform espada = null;
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name.ToLowerInvariant().Contains("espada"))
+            {
+                espada = t;
+                break;
+            }
+        }
+
+        if (espada == null)
+        {
+            Debug.LogWarning("[AtaqueJugador] No se encontró el objeto de la espada; se usará el hitbox frontal de respaldo.");
+            return;
+        }
+
+        origenHoja = espada;
+
+        Transform puntaExistente = espada.Find("PuntaEspada");
+        if (puntaExistente != null)
+        {
+            puntaEspada = puntaExistente;
+            return;
+        }
+
+        // Calcular el vértice más alejado de la empuñadura en la malla real de la espada -> punta exacta
+        MeshFilter mf = espada.GetComponentInChildren<MeshFilter>(true);
+        Vector3 verticePuntaLocal = new Vector3(0f, 0f, 1f);
+        Transform espacioMalla = espada;
+
+        if (mf != null && mf.sharedMesh != null)
+        {
+            espacioMalla = mf.transform;
+            float maxDistSq = -1f;
+            foreach (Vector3 v in mf.sharedMesh.vertices)
+            {
+                float dSq = v.sqrMagnitude;
+                if (dSq > maxDistSq)
+                {
+                    maxDistSq = dSq;
+                    verticePuntaLocal = v;
+                }
+            }
+        }
+
+        GameObject puntaObj = new GameObject("PuntaEspada");
+        puntaObj.transform.SetParent(espacioMalla, false);
+        puntaObj.transform.localPosition = verticePuntaLocal;
+        puntaEspada = puntaObj.transform;
+
+        Debug.Log("[AtaqueJugador] Punta de espada vinculada automáticamente en: " + verticePuntaLocal);
     }
 
     void Update()
@@ -129,7 +206,15 @@ public class AtaqueJugador : MonoBehaviour
             anim.SetTrigger("AtaqueRapido");
         }
 
-        StartCoroutine(SecuenciaAtaqueRapido());
+        StartCoroutine(SecuenciaAtaqueConEspada(
+            ESTADO_RAPIDO,
+            ventanaInicioRapido,
+            ventanaFinRapido,
+            danioRapido,
+            radioHojaRapida,
+            empujeHormigaRapido,
+            0.12f
+        ));
     }
 
     void AtaqueConCarga()
@@ -149,109 +234,87 @@ public class AtaqueJugador : MonoBehaviour
             anim.SetTrigger("AtaqueCarga");
         }
 
-        StartCoroutine(SecuenciaAtaqueCargado());
+        StartCoroutine(SecuenciaAtaqueConEspada(
+            ESTADO_CARGA,
+            ventanaInicioCarga,
+            ventanaFinCarga,
+            danioCarga,
+            radioHojaCarga,
+            empujeHormiga360,
+            0.25f
+        ));
     }
 
-    IEnumerator SecuenciaAtaqueRapido()
+    IEnumerator SecuenciaAtaqueConEspada(
+        string nombreEstado,
+        float inicioVentana,
+        float finVentana,
+        int danio,
+        float radioHoja,
+        float fuerzaEmpujeHormiga,
+        float margenPostAnimacion)
     {
+        HashSet<IDaniable> yaGolpeados = new HashSet<IDaniable>();
+
         if (anim != null)
         {
+            // 1. Esperar a entrar en la animación del ataque
             float esperaEntrada = 0f;
-            while (!anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_RAPIDO) && esperaEntrada < 0.4f)
+            while (!anim.GetCurrentAnimatorStateInfo(0).IsName(nombreEstado) && esperaEntrada < 0.45f)
             {
                 esperaEntrada += Time.deltaTime;
                 yield return null;
             }
 
-            bool danioAplicado = false;
-            float tiempoSeguridad = 0f;
-            while (tiempoSeguridad < 2.5f)
+            if (!anim.GetCurrentAnimatorStateInfo(0).IsName(nombreEstado))
             {
-                AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
-                if (!info.IsName(ESTADO_RAPIDO))
+                // Respaldo de seguridad si el estado cambió de nombre: comprobar la punta de la espada durante 0.45s
+                float tRespaldo = 0f;
+                hojaActivaDebug = true;
+                while (tRespaldo < 0.45f)
                 {
-                    if (!danioAplicado)
+                    ComprobarImpactoConPuntaEspada(danio, radioHoja, fuerzaEmpujeHormiga, yaGolpeados);
+                    tRespaldo += Time.deltaTime;
+                    yield return null;
+                }
+                hojaActivaDebug = false;
+            }
+            else
+            {
+                // 2. Mientras dura la ventana activa del tajo, comprobar la cápsula real de la espada cada frame
+                float tiempoSeguridad = 0f;
+                while (tiempoSeguridad < 3.5f)
+                {
+                    AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
+                    if (!info.IsName(nombreEstado))
                     {
-                        GolpearFrontal(danioRapido);
-                        danioAplicado = true;
+                        break;
                     }
-                    break;
-                }
 
-                if (!danioAplicado && info.normalizedTime >= momentoDanioRapido)
-                {
-                    GolpearFrontal(danioRapido);
-                    danioAplicado = true;
-                }
+                    float t = info.normalizedTime;
+                    bool enVentana = t >= inicioVentana && t <= finVentana;
+                    hojaActivaDebug = enVentana;
 
-                if (info.normalizedTime >= 0.98f)
-                {
-                    break;
-                }
-
-                tiempoSeguridad += Time.deltaTime;
-                yield return null;
-            }
-        }
-        else
-        {
-            yield return new WaitForSeconds(0.4f);
-            GolpearFrontal(danioRapido);
-            yield return new WaitForSeconds(0.5f);
-        }
-
-        yield return new WaitForSeconds(0.12f);
-        siguienteRapido = Time.time + 0.08f;
-        enAnimacionAtaque = false;
-    }
-
-    IEnumerator SecuenciaAtaqueCargado()
-    {
-        if (anim != null)
-        {
-            // Esperar a que el Animator entre realmente en el estado de ataque 360°
-            float esperaEntrada = 0f;
-            while (!anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_CARGA) && esperaEntrada < 0.4f)
-            {
-                esperaEntrada += Time.deltaTime;
-                yield return null;
-            }
-
-            bool danioAplicado = false;
-            float tiempoSeguridad = 0f;
-            while (tiempoSeguridad < 3.5f)
-            {
-                AnimatorStateInfo info = anim.GetCurrentAnimatorStateInfo(0);
-                if (!info.IsName(ESTADO_CARGA))
-                {
-                    // Si ya salió del estado y no se había aplicado el golpe, aplicarlo aquí
-                    if (!danioAplicado)
+                    if (enVentana)
                     {
-                        Golpear360(danioCarga);
-                        danioAplicado = true;
+                        ComprobarImpactoConPuntaEspada(danio, radioHoja, fuerzaEmpujeHormiga, yaGolpeados);
                     }
-                    break;
-                }
 
-                // Aplica los 3 PS exactamente al 90% de la animación (milésimas antes de terminar)
-                if (!danioAplicado && info.normalizedTime >= momentoDanioCarga)
-                {
-                    Golpear360(danioCarga);
-                    danioAplicado = true;
-                }
+                    if (t >= 0.96f)
+                    {
+                        break;
+                    }
 
-                if (info.normalizedTime >= 0.99f)
-                {
-                    break;
+                    tiempoSeguridad += Time.deltaTime;
+                    yield return null;
                 }
-
-                tiempoSeguridad += Time.deltaTime;
-                yield return null;
             }
 
-            // Esperar a que termine la transición de vuelta a Idle para impedir ataques rápidos fantasma
+            hojaActivaDebug = false;
+
+            // 3. Esperar a que termine la transición de salida hacia Idle/Running
             float esperaSalida = 0f;
-            while ((anim.IsInTransition(0) || anim.GetCurrentAnimatorStateInfo(0).IsName(ESTADO_CARGA)) && esperaSalida < 0.6f)
+            while ((anim.IsInTransition(0) || anim.GetCurrentAnimatorStateInfo(0).IsName(nombreEstado)) && esperaSalida < 0.6f)
             {
                 esperaSalida += Time.deltaTime;
                 yield return null;
@@ -259,42 +322,89 @@ public class AtaqueJugador : MonoBehaviour
         }
         else
         {
-            yield return new WaitForSeconds(1.2f);
-            Golpear360(danioCarga);
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(0.35f);
+            ComprobarImpactoConPuntaEspada(danio, radioHoja, fuerzaEmpujeHormiga, yaGolpeados);
+            yield return new WaitForSeconds(0.4f);
         }
 
-        siguienteRapido = Time.time + 0.25f;
+        hojaActivaDebug = false;
+        siguienteRapido = Time.time + margenPostAnimacion;
         enAnimacionAtaque = false;
     }
 
-    void GolpearFrontal(int danio)
+    void ComprobarImpactoConPuntaEspada(int danio, float radioHoja, float fuerzaEmpujeHormiga, HashSet<IDaniable> yaGolpeados)
     {
-        if (col == null) return;
-        AplicarDanioEnCaja(CentroGolpeFrontal(), MitadGolpeFrontal(), danio, empujeHormigaRapido);
+        Vector3 puntoBase;
+        Vector3 puntoPunta;
+
+        if (origenHoja != null && puntaEspada != null)
+        {
+            // Proyectamos la hoja real (empuñadura -> punta de la espada) al plano 2D del juego (z = transform.position.z)
+            float planoZ = transform.position.z;
+            puntoBase = new Vector3(origenHoja.position.x, origenHoja.position.y, planoZ);
+            puntoPunta = new Vector3(puntaEspada.position.x, puntaEspada.position.y, planoZ);
+
+            // Pequeña extensión en la dirección de la punta para que el filo conecte con precisión
+            Vector3 dirHoja = puntoPunta - puntoBase;
+            if (dirHoja.sqrMagnitude > 0.0001f)
+            {
+                puntoPunta += dirHoja.normalized * extensionExtraPunta;
+            }
+        }
+        else if (col != null)
+        {
+            Bounds b = col.bounds;
+            puntoBase = b.center;
+            puntoPunta = b.center + Vector3.right * direccion * (b.extents.x + 2.2f);
+        }
+        else
+        {
+            return;
+        }
+
+        // Comprobar cápsula a lo largo de toda la hoja hasta la punta (enemigos terrestres y bosses)
+        Collider[] golpeados = Physics.OverlapCapsule(
+            puntoBase,
+            puntoPunta,
+            radioHoja,
+            Physics.AllLayers,
+            QueryTriggerInteraction.Collide
+        );
+
+        ProcesarImpactos(golpeados, danio, fuerzaEmpujeHormiga, yaGolpeados, soloVoladores: false);
+
+        // Radio extra ligeramente superior solo para murciélagos en vuelo (sin aumentar el daño que ellos te hacen)
+        Vector3 puntaElevada = puntoPunta + Vector3.up * 0.45f;
+        Collider[] golpeadosAire = Physics.OverlapCapsule(
+            puntoBase + Vector3.up * 0.35f,
+            puntaElevada,
+            radioHoja + 0.85f,
+            Physics.AllLayers,
+            QueryTriggerInteraction.Collide
+        );
+
+        ProcesarImpactos(golpeadosAire, danio, fuerzaEmpujeHormiga, yaGolpeados, soloVoladores: true);
     }
 
-    void Golpear360(int danio)
+    void ProcesarImpactos(Collider[] golpeados, int danio, float fuerzaEmpujeHormiga, HashSet<IDaniable> yaGolpeados, bool soloVoladores)
     {
-        if (col == null) return;
-        Vector3 centro = col.bounds.center;
-        Vector3 mitad = new Vector3(alcance360, col.bounds.extents.y + 0.4f, 2.2f);
-        AplicarDanioEnCaja(centro, mitad, danio, empujeHormiga360);
-    }
-
-    void AplicarDanioEnCaja(Vector3 centro, Vector3 mitad, int danio, float fuerzaEmpujeHormiga)
-    {
-        Collider[] golpeados = Physics.OverlapBox(centro, mitad, Quaternion.identity);
-        HashSet<IDaniable> yaGolpeados = new HashSet<IDaniable>();
-
         foreach (Collider c in golpeados)
         {
-            if (c.gameObject == gameObject) continue;
+            if (c == null || c.transform.IsChildOf(transform) || c.gameObject == gameObject)
+            {
+                continue;
+            }
+
+            if (soloVoladores && c.GetComponentInParent<MovimientoInsecto>() == null)
+            {
+                continue;
+            }
 
             IDaniable objetivo = c.GetComponentInParent<IDaniable>();
             if (objetivo != null && yaGolpeados.Add(objetivo))
             {
                 objetivo.RecibirDanio(danio);
+                Debug.Log("[AtaqueJugador] Impacto con punta de espada sobre " + c.gameObject.name + " (-" + danio + " PS)");
 
                 EnemyCrawler hormiga = c.GetComponentInParent<EnemyCrawler>();
                 if (hormiga != null)
@@ -307,26 +417,18 @@ public class AtaqueJugador : MonoBehaviour
         }
     }
 
-    Vector3 CentroGolpeFrontal()
+    void OnDrawGizmos()
     {
-        Bounds b = col.bounds;
-        return b.center + Vector3.right * direccion * (b.extents.x + alcance * 0.5f);
-    }
+        if (origenHoja == null || puntaEspada == null) return;
 
-    Vector3 MitadGolpeFrontal()
-    {
-        return new Vector3(alcance * 0.5f, col.bounds.extents.y, 1.5f);
-    }
+        float planoZ = transform.position.z;
+        Vector3 p1 = new Vector3(origenHoja.position.x, origenHoja.position.y, planoZ);
+        Vector3 p2 = new Vector3(puntaEspada.position.x, puntaEspada.position.y, planoZ);
+        Vector3 dir = p2 - p1;
+        if (dir.sqrMagnitude > 0.0001f) p2 += dir.normalized * extensionExtraPunta;
 
-    void OnDrawGizmosSelected()
-    {
-        if (col == null) col = GetComponent<Collider>();
-        if (col == null) return;
-
-        Gizmos.color = Color.red;
-        Gizmos.DrawWireCube(CentroGolpeFrontal(), MitadGolpeFrontal() * 2f);
-
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireCube(col.bounds.center, new Vector3(alcance360 * 2f, col.bounds.extents.y * 2f, 4f));
+        Gizmos.color = hojaActivaDebug ? Color.red : Color.cyan;
+        Gizmos.DrawLine(p1, p2);
+        Gizmos.DrawWireSphere(p2, hojaActivaDebug ? radioHojaRapida : 0.25f);
     }
 }

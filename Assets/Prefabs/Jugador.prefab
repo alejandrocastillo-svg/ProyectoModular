@@ -207,16 +207,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AtaqueJugador
   danioRapido: 1
-  duracionAnimacionRapida: 1.15
-  retardoDanioRapido: 0.45
+  momentoDanioRapido: 0.8
   danioCarga: 3
   pulsacionesNecesarias: 3
   ventanaEntrePulsaciones: 0.5
   cooldownCarga: 3.2
-  duracionAnimacionCarga: 2.05
-  tiempoDanioCarga: 1.68
+  momentoDanioCarga: 0.85
   alcance: 2
   alcance360: 3.2
+  extraAlturaAtaque: 0.65
   empujeHormigaRapido: 6
   empujeHormiga360: 9.5
 --- !u!1001 &3977385716653323804

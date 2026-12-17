@@ -9,6 +9,7 @@ public class ColisionJugador : MonoBehaviour
     public int vidaMaxima = 5;
     public float tiempoInvulnerabilidad = 0.9f;
     public bool reiniciarEscenaAlMorir = true;
+    public float tiempoEsperaReinicioMuerte = 3.2f;
 
     [Header("Empuje al recibir daño")]
     public float empujeHorizontalDefecto = 8f;
@@ -22,18 +23,35 @@ public class ColisionJugador : MonoBehaviour
 
     private float siguienteDanioPermitido = 0f;
     private MovimientoJugador movimiento;
+    private SaltoJugador salto;
+    private AtaqueJugador ataque;
+    private Rigidbody rb;
+    private Animator anim;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
+    private bool muerto = false;
 
     void Awake()
     {
         VidaActual = vidaMaxima;
         movimiento = GetComponent<MovimientoJugador>();
+        salto = GetComponent<SaltoJugador>();
+        ataque = GetComponent<AtaqueJugador>();
+        rb = GetComponent<Rigidbody>();
         renderersModelo = GetComponentsInChildren<Renderer>(true);
     }
 
     void Start()
     {
+        foreach (Animator a in GetComponentsInChildren<Animator>(true))
+        {
+            if (a != null && a.runtimeAnimatorController != null)
+            {
+                anim = a;
+                break;
+            }
+        }
+
         AsegurarBarraVidaHUD();
         OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
     }
@@ -76,6 +94,12 @@ public class ColisionJugador : MonoBehaviour
 
         Debug.Log("Jugador recibe " + cantidad + " de daño. Vida restante: " + VidaActual + "/" + vidaMaxima);
 
+        if (VidaActual <= 0)
+        {
+            EjecutarMuerte();
+            return;
+        }
+
         if (movimiento != null && (fuerzaEmpujeX > 0f || fuerzaEmpujeY > 0f))
         {
             float dirX = transform.position.x >= origenAtaque.x ? 1f : -1f;
@@ -84,8 +108,50 @@ public class ColisionJugador : MonoBehaviour
 
         if (rutinaParpadeo != null) StopCoroutine(rutinaParpadeo);
         rutinaParpadeo = StartCoroutine(ParpadearAlRecibirDanio());
+    }
 
-        if (VidaActual <= 0 && reiniciarEscenaAlMorir)
+    void EjecutarMuerte()
+    {
+        if (muerto) return;
+        muerto = true;
+
+        if (rutinaParpadeo != null)
+        {
+            StopCoroutine(rutinaParpadeo);
+            rutinaParpadeo = null;
+        }
+        EstablecerVisibilidadModelo(true);
+
+        if (movimiento != null) movimiento.enabled = false;
+        if (salto != null) salto.enabled = false;
+        if (ataque != null) ataque.enabled = false;
+
+        if (rb != null)
+        {
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+        }
+
+        if (anim == null)
+        {
+            foreach (Animator a in GetComponentsInChildren<Animator>(true))
+            {
+                if (a != null && a.runtimeAnimatorController != null)
+                {
+                    anim = a;
+                    break;
+                }
+            }
+        }
+
+        if (anim != null)
+        {
+            anim.SetBool("Corriendo", false);
+            anim.ResetTrigger("AtaqueRapido");
+            anim.ResetTrigger("AtaqueCarga");
+            anim.SetTrigger("Morir");
+        }
+
+        if (reiniciarEscenaAlMorir)
         {
             StartCoroutine(ReiniciarTrasMuerte());
         }
@@ -122,7 +188,7 @@ public class ColisionJugador : MonoBehaviour
 
     IEnumerator ReiniciarTrasMuerte()
     {
-        yield return new WaitForSeconds(0.45f);
+        yield return new WaitForSeconds(tiempoEsperaReinicioMuerte);
         Debug.Log("Jugador derrotado. Reiniciando nivel...");
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }

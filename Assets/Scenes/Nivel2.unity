@@ -2540,12 +2540,15 @@ MonoBehaviour:
   anguloDerecha: 90
   anguloIzquierda: -90
   velocidadRotacion: 10
+  controladorAnimaciones: {fileID: 9100000, guid: bd91e08a3cc275f4089f46b55ce69b2a, type: 2}
   velocidadMachetazo: 9
   duracionMachetazo: 0.35
   pausaEntreMachetazos: 0.3
   danioMachetazo: 1
-  fuerzaSalto: 12
+  fuerzaSalto: 7.5
   velocidadSaltoHorizontal: 7
+  retrasoDespegueSalto: 0.65
+  pausaTrasAterrizaje: 0.85
   maxTiempoSalto: 3
   radioImpactoSalto: 3.5
   danioSalto: 2

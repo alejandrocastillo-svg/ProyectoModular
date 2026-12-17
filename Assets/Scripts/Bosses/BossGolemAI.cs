@@ -22,6 +22,10 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     public float anguloIzquierda = -90f;
     public float velocidadRotacion = 10f;
 
+    [Header("Animación")]
+    [Tooltip("AnimatorController del Golem. Se asigna automáticamente al Animator del modelo visual.")]
+    public RuntimeAnimatorController controladorAnimaciones;
+
     [Header("Doble machetazo")]
     public float velocidadMachetazo = 9f;
     public float duracionMachetazo = 0.35f;
@@ -29,8 +33,10 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     public int danioMachetazo = 1;
 
     [Header("Salto aplastante")]
-    public float fuerzaSalto = 12f;
+    public float fuerzaSalto = 7.5f;
     public float velocidadSaltoHorizontal = 7f;
+    public float retrasoDespegueSalto = 0.65f;
+    public float pausaTrasAterrizaje = 0.85f;
     public float maxTiempoSalto = 3f;
     public float radioImpactoSalto = 3.5f;
     public int danioSalto = 2;
@@ -76,6 +82,10 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     private float direccionPatrulla = -1f;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
+    private Animator anim;
+    private static readonly int ParamCaminando = Animator.StringToHash("Caminando");
+    private static readonly int ParamAtaqueSalto = Animator.StringToHash("AtaqueSalto");
+    private static readonly int ParamMutantPunch = Animator.StringToHash("MutantPunch");
 
     void Start()
     {
@@ -87,6 +97,8 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         {
             modeloVisual = transform.GetChild(0);
         }
+
+        InicializarAnimator();
 
         renderersModelo = GetComponentsInChildren<Renderer>(true);
 
@@ -103,9 +115,46 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         }
     }
 
+    void InicializarAnimator()
+    {
+        if (modeloVisual != null)
+        {
+            anim = modeloVisual.GetComponent<Animator>();
+            if (anim == null)
+            {
+                anim = modeloVisual.GetComponentInChildren<Animator>(true);
+            }
+            if (anim == null)
+            {
+                anim = modeloVisual.gameObject.AddComponent<Animator>();
+            }
+        }
+        else
+        {
+            anim = GetComponentInChildren<Animator>(true);
+        }
+
+        if (anim != null)
+        {
+            if (controladorAnimaciones != null && anim.runtimeAnimatorController == null)
+            {
+                anim.runtimeAnimatorController = controladorAnimaciones;
+            }
+            anim.applyRootMotion = false;
+        }
+    }
+
     void Update()
     {
-        if (derrotado || modeloVisual == null) return;
+        if (derrotado) return;
+
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            bool caminando = !atacando && enSuelo && Mathf.Abs(rb.linearVelocity.x) > 0.1f;
+            anim.SetBool(ParamCaminando, caminando);
+        }
+
+        if (modeloVisual == null) return;
 
         float anguloObjetivo = direccionActual >= 0f ? anguloDerecha : anguloIzquierda;
         Quaternion rotObjetivo = Quaternion.Euler(0f, anguloObjetivo, 0f);
@@ -366,6 +415,14 @@ public class BossGolemAI : MonoBehaviour, IDaniable
 
             float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
             direccionActual = direccion;
+
+            if (anim != null && anim.runtimeAnimatorController != null)
+            {
+                anim.SetBool(ParamCaminando, false);
+                anim.ResetTrigger(ParamMutantPunch);
+                anim.SetTrigger(ParamMutantPunch);
+            }
+
             float tiempo = 0f;
 
             while (tiempo < duracionMachetazo)
@@ -391,11 +448,46 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     {
         if (jugador == null) yield break;
 
-        float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
+        float direccionInicial = Mathf.Sign(jugador.position.x - transform.position.x);
+        if (direccionInicial != 0f) direccionActual = direccionInicial;
+
+        rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+
+        if (anim != null && anim.runtimeAnimatorController != null)
+        {
+            anim.SetBool(ParamCaminando, false);
+            anim.ResetTrigger(ParamAtaqueSalto);
+            anim.SetTrigger(ParamAtaqueSalto);
+        }
+
+        // Fase 1: preparación/agachado de la animación antes de despegar
+        if (retrasoDespegueSalto > 0f)
+        {
+            yield return new WaitForSeconds(retrasoDespegueSalto);
+        }
+
+        if (jugador == null) yield break;
+
+        // Fase 2: calcular parábola controlada para caer encima del jugador sin salir de pantalla
+        float distanciaX = jugador.position.x - transform.position.x;
+        float direccion = Mathf.Sign(distanciaX);
+        if (direccion == 0f) direccion = direccionActual;
         direccionActual = direccion;
 
+        float gravedad = Mathf.Abs(Physics.gravity.y);
+        float tiempoVueloEstimado = (2f * fuerzaSalto) / Mathf.Max(gravedad, 0.1f);
+        float vxDeseada = Mathf.Clamp(
+            distanciaX / Mathf.Max(tiempoVueloEstimado, 0.25f),
+            -velocidadSaltoHorizontal,
+            velocidadSaltoHorizontal
+        );
+        float alcanceAterrizaje = Mathf.Abs(vxDeseada) * tiempoVueloEstimado;
+
         // Solo salta en horizontal si hay suelo sólido en el punto de aterrizaje (nunca hacia un agujero)
-        float vxSalto = HaySueloEnDireccion(direccion, 7f) ? direccion * velocidadSaltoHorizontal : 0f;
+        float vxSalto = HaySueloEnDireccion(direccion, Mathf.Max(distanciaDeteccionBorde, alcanceAterrizaje))
+            ? vxDeseada
+            : 0f;
+
         rb.linearVelocity = new Vector3(vxSalto, fuerzaSalto, 0f);
         enSuelo = false;
 
@@ -408,15 +500,49 @@ public class BossGolemAI : MonoBehaviour, IDaniable
             {
                 rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
             }
-            ComprobarDanioCuerpo(danioSalto, 0.2f, empujeSaltoX, empujeSaltoY);
             tiempoAire += Time.deltaTime;
             yield return null;
         }
 
         rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
 
-        // Onda de choque al aterrizar
-        ComprobarDanioEnRadio(transform.position, radioImpactoSalto, danioSalto, empujeSaltoX, empujeSaltoY);
+        // Fase 3: daño únicamente en el momento exacto de caer/impactar sobre el jugador
+        ComprobarImpactoSalto();
+
+        if (pausaTrasAterrizaje > 0f)
+        {
+            yield return new WaitForSeconds(pausaTrasAterrizaje);
+        }
+    }
+
+    void ComprobarImpactoSalto()
+    {
+        bool jugadorGolpeado = false;
+
+        if (col != null)
+        {
+            Vector3 centro = col.bounds.center;
+            Vector3 mitad = col.bounds.extents + new Vector3(0.5f, 0.2f, 0.5f);
+            Collider[] hitsCuerpo = Physics.OverlapBox(centro, mitad, Quaternion.identity);
+            foreach (Collider h in hitsCuerpo)
+            {
+                if (h.CompareTag("Player"))
+                {
+                    ColisionJugador cj = h.GetComponentInParent<ColisionJugador>();
+                    if (cj != null)
+                    {
+                        cj.RecibirDanio(danioSalto, transform.position, empujeSaltoX, empujeSaltoY, 0.35f);
+                        jugadorGolpeado = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!jugadorGolpeado)
+        {
+            ComprobarDanioEnRadio(transform.position, radioImpactoSalto, danioSalto, empujeSaltoX, empujeSaltoY);
+        }
     }
 
     IEnumerator CargaGiratoria()

@@ -11,11 +11,24 @@ public class SaltoJugador : MonoBehaviour
     public bool EstaEnSuelo { get; private set; } = true;
 
     private Rigidbody rb;
+    private Animator anim;
     private int contadorSaltos = 0;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+    }
+
+    void Start()
+    {
+        foreach (Animator a in GetComponentsInChildren<Animator>(true))
+        {
+            if (a != null && a.runtimeAnimatorController != null)
+            {
+                anim = a;
+                break;
+            }
+        }
     }
 
     void Update()
@@ -32,6 +45,8 @@ public class SaltoJugador : MonoBehaviour
 
     void EjecutarSalto()
     {
+        bool estabaEnSuelo = EstaEnSuelo;
+
         Vector3 vel = rb.linearVelocity;
         vel.y = fuerzaSalto;
         vel.z = 0f;
@@ -39,6 +54,16 @@ public class SaltoJugador : MonoBehaviour
 
         contadorSaltos++;
         EstaEnSuelo = false;
+
+        if (anim != null)
+        {
+            anim.SetBool("EnAire", true);
+            if (!estabaEnSuelo)
+            {
+                anim.ResetTrigger("Saltar");
+                anim.SetTrigger("Saltar");
+            }
+        }
     }
 
     void OnCollisionEnter(Collision collision)

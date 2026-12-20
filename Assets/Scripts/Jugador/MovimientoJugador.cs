@@ -86,6 +86,7 @@ public class MovimientoJugador : MonoBehaviour
             bool enSuelo = salto == null || salto.EstaEnSuelo;
             bool corriendo = Mathf.Abs(inputHorizontal) > 0.01f && enSuelo;
             anim.SetBool("Corriendo", corriendo);
+            anim.SetBool("EnAire", !enSuelo);
         }
 
         ActualizarRotacionVisual();

@@ -35,6 +35,7 @@ public class AtaqueJugador : MonoBehaviour
     private Animator anim;
     private MovimientoJugador movimiento;
     private SaltoJugador salto;
+    private AudioJugador audioJugador;
     private float siguienteRapido = 0f;
     private float siguienteCarga = 0f;
     private bool enAnimacionAtaque = false;
@@ -62,6 +63,11 @@ public class AtaqueJugador : MonoBehaviour
         col = GetComponent<Collider>();
         movimiento = GetComponent<MovimientoJugador>();
         salto = GetComponent<SaltoJugador>();
+        audioJugador = GetComponent<AudioJugador>();
+        if (audioJugador == null)
+        {
+            audioJugador = gameObject.AddComponent<AudioJugador>();
+        }
 
         Animator[] anims = GetComponentsInChildren<Animator>(true);
         foreach (Animator a in anims)
@@ -199,6 +205,7 @@ public class AtaqueJugador : MonoBehaviour
         }
 
         enAnimacionAtaque = true;
+        audioJugador?.ReproducirAtaqueRapido();
 
         if (anim != null)
         {
@@ -227,6 +234,7 @@ public class AtaqueJugador : MonoBehaviour
 
         enAnimacionAtaque = true;
         siguienteCarga = Time.time + cooldownCarga;
+        audioJugador?.ReproducirAtaqueCargado();
 
         if (anim != null)
         {
@@ -403,6 +411,7 @@ public class AtaqueJugador : MonoBehaviour
             IDaniable objetivo = c.GetComponentInParent<IDaniable>();
             if (objetivo != null && yaGolpeados.Add(objetivo))
             {
+                GestorAudioJuego.AsegurarInstancia().NotificarImpactoEnemigo(c.gameObject);
                 objetivo.RecibirDanio(danio);
                 Debug.Log("[AtaqueJugador] Impacto con punta de espada sobre " + c.gameObject.name + " (-" + danio + " PS)");
 

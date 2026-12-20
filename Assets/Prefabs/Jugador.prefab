@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 4490942803868791812}
   - component: {fileID: 1001444654797396133}
   - component: {fileID: -3846605814108098684}
+  - component: {fileID: 7123456789012345678}
   m_Layer: 6
   m_Name: Jugador
   m_TagString: Player
@@ -218,6 +219,30 @@ MonoBehaviour:
   extraAlturaAtaque: 0.65
   empujeHormigaRapido: 6
   empujeHormiga360: 9.5
+--- !u!114 &7123456789012345678
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 564170144562023276}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5f6a7b8c9d04123e45678901234ef01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioJugador
+  espadaRapida1: {fileID: 8300000, guid: 5db468a4a5aa171498e8025d0c88b710, type: 3}
+  espadaRapida2: {fileID: 8300000, guid: 52fcceef2ca11e948a2893dafcbe5a76, type: 3}
+  ataqueCargado: {fileID: 8300000, guid: 69cbf5ef3d853a142b96a39c923b57ff, type: 3}
+  pasosHierbaLoop: {fileID: 8300000, guid: e1a7d20bec4302445a233c695b7db298, type: 3}
+  pasoTierraSeca: {fileID: 8300000, guid: b09b013f2add8784e817b62743ea7000, type: 3}
+  volumenAtaqueRapido: 0.8
+  volumenAtaqueCargado: 0.92
+  volumenPasosHierba: 0.45
+  volumenPasosArena: 0.55
+  volumenPasosCueva: 0.42
+  intervaloPasoArena: 0.3
+  intervaloPasoCueva: 0.33
 --- !u!1001 &3977385716653323804
 PrefabInstance:
   m_ObjectHideFlags: 0

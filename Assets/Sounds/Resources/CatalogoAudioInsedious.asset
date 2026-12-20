@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789a01234567890abcd, type: 3}
+  m_Name: CatalogoAudioInsedious
+  m_EditorClassIdentifier: Assembly-CSharp::CatalogoAudio
+  espadaRapida1: {fileID: 8300000, guid: 5db468a4a5aa171498e8025d0c88b710, type: 3}
+  espadaRapida2: {fileID: 8300000, guid: 52fcceef2ca11e948a2893dafcbe5a76, type: 3}
+  ataqueCargado: {fileID: 8300000, guid: 69cbf5ef3d853a142b96a39c923b57ff, type: 3}
+  pasosHierbaLoop: {fileID: 8300000, guid: e1a7d20bec4302445a233c695b7db298, type: 3}
+  pasoTierraSeca: {fileID: 8300000, guid: b09b013f2add8784e817b62743ea7000, type: 3}
+  ambienteCuevaLatido: {fileID: 8300000, guid: 11d48a68e04826d4e858217840f1dd97, type: 3}
+  sonidoBotonMenu: {fileID: 8300000, guid: be51e05ae4fa9354ca9f858899a6f849, type: 3}
+  sonidoDesbloqueoHuevo: {fileID: 8300000, guid: 1a26a672ca5b38348865635050f553d7, type: 3}
+  muerteVolador: {fileID: 8300000, guid: 4543af19f54604141836ee88640320ec, type: 3}
+  golemPaso: {fileID: 8300000, guid: 7a618385d493cfc4a96b62804ffa8874, type: 3}
+  golemDanio: {fileID: 8300000, guid: 90cb22964a717144c9e4ec52f8851091, type: 3}
+  golemMuerte: {fileID: 8300000, guid: 65b3ca433e2c67e498749712adaa08aa, type: 3}
+  volumenAmbienteCueva: 0.42
+  volumenMenus: 0.7
+  volumenHuevo: 0.85
+  volumenMuerteVolador: 0.78
+  volumenGolemPaso: 0.65
+  volumenGolemDanio: 0.85
+  volumenGolemMuerte: 0.95

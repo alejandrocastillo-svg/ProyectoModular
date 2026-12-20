@@ -15,6 +15,7 @@ public class MovimientoJugador : MonoBehaviour
     public float velocidadRotacion = 18f;
 
     public float DireccionActual { get; private set; } = 1f;
+    public bool EstaCorriendoEnSuelo { get; private set; } = false;
 
     private Rigidbody rb;
     private SaltoJugador salto;
@@ -81,15 +82,21 @@ public class MovimientoJugador : MonoBehaviour
             }
         }
 
+        bool enSuelo = salto == null || salto.EstaEnSuelo;
+        EstaCorriendoEnSuelo = Mathf.Abs(inputHorizontal) > 0.01f && enSuelo;
+
         if (anim != null)
         {
-            bool enSuelo = salto == null || salto.EstaEnSuelo;
-            bool corriendo = Mathf.Abs(inputHorizontal) > 0.01f && enSuelo;
-            anim.SetBool("Corriendo", corriendo);
+            anim.SetBool("Corriendo", EstaCorriendoEnSuelo);
             anim.SetBool("EnAire", !enSuelo);
         }
 
         ActualizarRotacionVisual();
+    }
+
+    void OnDisable()
+    {
+        EstaCorriendoEnSuelo = false;
     }
 
     void FixedUpdate()

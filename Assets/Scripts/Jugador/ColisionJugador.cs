@@ -64,6 +64,8 @@ public class ColisionJugador : MonoBehaviour
         }
 
         AsegurarBarraVidaHUD();
+        // Asegura que el HUD y bonus de huevos existan incluso al iniciar Nivel2 o Nivel3 directamente en el Editor
+        GestorHuevosMejora.AsegurarInstancia();
         OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
     }
 
@@ -157,6 +159,8 @@ public class ColisionJugador : MonoBehaviour
         if (anim != null)
         {
             anim.SetBool("Corriendo", false);
+            anim.SetBool("EnAire", false);
+            anim.ResetTrigger("Saltar");
             anim.ResetTrigger("AtaqueRapido");
             anim.ResetTrigger("AtaqueCarga");
             anim.SetTrigger("Morir");

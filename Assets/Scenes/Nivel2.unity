@@ -2541,6 +2541,10 @@ MonoBehaviour:
   anguloIzquierda: -90
   velocidadRotacion: 10
   controladorAnimaciones: {fileID: 9100000, guid: bd91e08a3cc275f4089f46b55ce69b2a, type: 2}
+  manoIzquierda: {fileID: 0}
+  manoDerecha: {fileID: 0}
+  antebrazoIzquierdo: {fileID: 0}
+  antebrazoDerecho: {fileID: 0}
   velocidadMachetazo: 9
   duracionMachetazo: 0.35
   pausaEntreMachetazos: 0.3
@@ -2548,16 +2552,26 @@ MonoBehaviour:
   fuerzaSalto: 7.5
   velocidadSaltoHorizontal: 7
   retrasoDespegueSalto: 0.65
-  pausaTrasAterrizaje: 0.85
+  pausaTrasAterrizaje: 0.55
   maxTiempoSalto: 3
+  offsetAterrizajePunos: 1.5
+  radioHitboxPuno: 0.85
+  radioHitboxAntebrazo: 0.65
+  duracionVentanaImpactoPunos: 0.28
   radioImpactoSalto: 3.5
   danioSalto: 2
   velocidadCarga: 14
-  duracionCarga: 0.6
-  tiempoPreparacionCarga: 1
+  duracionCarga: 0.55
+  tiempoPreparacionCarga: 0.38
+  pausaTrasCarga: 0.35
   danioCarga: 2
-  recuperacionNormal: 1.5
-  recuperacionCarga: 3
+  pausaPreAtaque: 0.2
+  recuperacionNormal: 0.45
+  recuperacionCarga: 0.65
+  cooldownEntreAtaques: 1.55
+  cooldownTrasCarga: 2
+  velocidadAcercamientoCooldown: 2.5
+  distanciaMinimaPresion: 2.8
   vidaMaxima: 20
   objetoAlMorir: {fileID: 0}
   prefabEnemigo: {fileID: 7312606960531167498, guid: b5fa4dae275a6bd47a4cab701352cd16, type: 3}

@@ -1084,21 +1084,29 @@ MonoBehaviour:
   anguloDerecha: 90
   anguloIzquierda: -90
   velocidadRotacion: 10
-  preparacionMordisco: 0.45
+  controladorAnimaciones: {fileID: 9100000, guid: c8e2a4195f7b403196d2e84a71c5b903, type: 2}
+  huesoCabeza: {fileID: 0}
+  radioHitboxCabeza: 1.25
+  preparacionMordisco: 0.95
   velocidadMordisco: 11
-  duracionMordisco: 0.35
+  duracionMordisco: 0.42
+  pausaTrasMordisco: 0.75
   danioMordisco: 2
   prefabProyectil: {fileID: 0}
+  preparacionEscupitajo: 0.8
   cantidadProyectiles: 3
-  intervaloProyectiles: 0.25
+  intervaloProyectiles: 0.42
+  pausaTrasEscupitajo: 0.55
   velocidadProyectilX: 9
   velocidadProyectilY: 6.5
   danioProyectil: 1
-  preparacionRaices: 0.75
+  preparacionRaices: 0.85
+  duracionBarridoRaices: 0.45
+  pausaTrasRaices: 0.85
   alcanceRaices: 6
   alturaRaices: 1.6
   danioRaices: 2
-  recuperacionEntreAtaques: 1.6
+  recuperacionEntreAtaques: 1.1
   vidaMaxima: 35
   objetoAlMorir: {fileID: 0}
   prefabEnemigoVolador: {fileID: 1730062755793141962, guid: 0fb60b2f8df78fd4e810d9a032f479fa, type: 3}
@@ -1463,7 +1471,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7384477341888081630, guid: 0fb60b2f8df78fd4e810d9a032f479fa, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -8
+      value: -14
       objectReference: {fileID: 0}
     - target: {fileID: 7384477341888081630, guid: 0fb60b2f8df78fd4e810d9a032f479fa, type: 3}
       propertyPath: m_LocalPosition.y
@@ -1654,6 +1662,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 707311723994095295, guid: 0fb60b2f8df78fd4e810d9a032f479fa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1730062755793141962, guid: 0fb60b2f8df78fd4e810d9a032f479fa, type: 3}
       propertyPath: m_Name
       value: InsectoVolador (1)

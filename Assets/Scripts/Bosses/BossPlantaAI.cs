@@ -18,28 +18,40 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
     public float anguloIzquierda = -90f;
     public float velocidadRotacion = 10f;
 
-    [Header("Ataque 1: Mordisco Rápido")]
-    public float preparacionMordisco = 0.45f;
-    public float velocidadMordisco = 11f;
-    public float duracionMordisco = 0.35f;
-    public int danioMordisco = 1;
+    [Header("Animación")]
+    [Tooltip("AnimatorController de la Planta (Planta.controller). Se asigna automáticamente al modelo visual.")]
+    public RuntimeAnimatorController controladorAnimaciones;
+    [Tooltip("Hueso de la cabeza/boca (se busca automáticamente: 'head'). Usado para origen del ácido y hitbox del mordisco.")]
+    public Transform huesoCabeza;
+    public float radioHitboxCabeza = 1.25f;
 
-    [Header("Ataque 2: Escupitajo Ácido")]
+    [Header("Ataque 1: Mordisco Rápido (Cabeza)")]
+    public float preparacionMordisco = 0.95f;
+    public float velocidadMordisco = 11f;
+    public float duracionMordisco = 0.42f;
+    public float pausaTrasMordisco = 0.75f;
+    public int danioMordisco = 2;
+
+    [Header("Ataque 2: Escupitajo Ácido (Bilis)")]
     public GameObject prefabProyectil;
+    public float preparacionEscupitajo = 0.8f;
     public int cantidadProyectiles = 3;
-    public float intervaloProyectiles = 0.25f;
+    public float intervaloProyectiles = 0.42f;
+    public float pausaTrasEscupitajo = 0.55f;
     public float velocidadProyectilX = 9f;
     public float velocidadProyectilY = 6.5f;
     public int danioProyectil = 1;
 
-    [Header("Ataque 3: Azote de Raíces")]
-    public float preparacionRaices = 0.75f;
+    [Header("Ataque 3: Azote de Raíces (Hojas)")]
+    public float preparacionRaices = 0.85f;
+    public float duracionBarridoRaices = 0.45f;
+    public float pausaTrasRaices = 0.85f;
     public float alcanceRaices = 6f;
     public float alturaRaices = 1.6f;
     public int danioRaices = 2;
 
     [Header("Recuperación")]
-    public float recuperacionEntreAtaques = 1.6f;
+    public float recuperacionEntreAtaques = 1.1f;
 
     [Header("Vida del Boss")]
     public float vidaMaxima = 35f;
@@ -63,6 +75,10 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
     private float direccionActual = -1f;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
+    private Animator anim;
+    private static readonly int ParamAtaqueAcido = Animator.StringToHash("AtaqueAcido");
+    private static readonly int ParamAtaqueDevorar = Animator.StringToHash("AtaqueDevorar");
+    private static readonly int ParamAtaqueBrotes = Animator.StringToHash("AtaqueBrotes");
 
     void Start()
     {
@@ -75,6 +91,9 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         {
             modeloVisual = transform.GetChild(0);
         }
+
+        InicializarAnimator();
+        BuscarHuesoCabeza();
 
         if (rend != null)
         {
@@ -94,6 +113,52 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
             GameObject p = GameObject.FindGameObjectWithTag("Player");
             if (p != null) jugador = p.transform;
         }
+    }
+
+    void InicializarAnimator()
+    {
+        if (modeloVisual != null)
+        {
+            anim = modeloVisual.GetComponent<Animator>();
+            if (anim == null) anim = modeloVisual.GetComponentInChildren<Animator>(true);
+            if (anim == null) anim = modeloVisual.gameObject.AddComponent<Animator>();
+        }
+        else
+        {
+            anim = GetComponentInChildren<Animator>(true);
+        }
+
+        if (anim != null)
+        {
+            if (controladorAnimaciones != null && anim.runtimeAnimatorController == null)
+            {
+                anim.runtimeAnimatorController = controladorAnimaciones;
+            }
+            anim.applyRootMotion = false;
+        }
+    }
+
+    void BuscarHuesoCabeza()
+    {
+        if (huesoCabeza != null) return;
+        Transform raiz = modeloVisual != null ? modeloVisual : transform;
+        foreach (Transform t in raiz.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "head")
+            {
+                huesoCabeza = t;
+                break;
+            }
+        }
+    }
+
+    void DispararAnimacion(int hashTrigger)
+    {
+        if (anim == null || anim.runtimeAnimatorController == null) return;
+        anim.ResetTrigger(ParamAtaqueAcido);
+        anim.ResetTrigger(ParamAtaqueDevorar);
+        anim.ResetTrigger(ParamAtaqueBrotes);
+        anim.SetTrigger(hashTrigger);
     }
 
     void Update()
@@ -270,13 +335,15 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         atacando = false;
     }
 
-    // Ataque 1: Embestida corta y rápida hacia el jugador
+    // Ataque 1: Ataque con la cabeza (Planta_Ataque2_Devorar)
     IEnumerator AtaqueMordisco()
     {
         if (jugador == null) yield break;
 
-        CambiarColor(new Color(0.95f, 0.25f, 0.25f));
+        DispararAnimacion(ParamAtaqueDevorar);
         yield return new WaitForSeconds(preparacionMordisco);
+
+        if (jugador == null) yield break;
 
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
         float tiempo = 0f;
@@ -284,38 +351,58 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         while (tiempo < duracionMordisco)
         {
             rb.linearVelocity = new Vector3(direccion * velocidadMordisco, rb.linearVelocity.y, 0f);
-            ComprobarDanioCaja(
-                col != null ? col.bounds.center : transform.position,
-                (col != null ? col.bounds.extents : Vector3.one) + new Vector3(0.5f, 0.2f, 0.5f),
-                danioMordisco
-            );
+
+            bool golpeoCabeza = huesoCabeza != null && ComprobarDanioEsfera(huesoCabeza.position, radioHitboxCabeza, danioMordisco);
+            if (!golpeoCabeza)
+            {
+                ComprobarDanioCaja(
+                    col != null ? col.bounds.center : transform.position,
+                    (col != null ? col.bounds.extents : Vector3.one) + new Vector3(0.5f, 0.2f, 0.5f),
+                    danioMordisco
+                );
+            }
 
             tiempo += Time.fixedDeltaTime;
             yield return new WaitForFixedUpdate();
         }
 
         rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
+
+        if (pausaTrasMordisco > 0f)
+        {
+            yield return new WaitForSeconds(pausaTrasMordisco);
+        }
     }
 
-    // Ataque 2: Ráfaga de proyectiles ácidos en arco hacia el jugador
+    // Ataque 2: Escupitajo ácido / bilis (Planta_Ataque1_Acido — 3 aperturas de mandíbula sincronizadas)
     IEnumerator AtaqueEscupitajo()
     {
-        CambiarColor(new Color(0.55f, 0.95f, 0.2f));
-        yield return new WaitForSeconds(0.35f);
+        DispararAnimacion(ParamAtaqueAcido);
+        yield return new WaitForSeconds(preparacionEscupitajo);
 
         for (int i = 0; i < cantidadProyectiles; i++)
         {
             if (jugador == null) yield break;
 
             LanzarProyectil(i);
-            yield return new WaitForSeconds(intervaloProyectiles);
+            if (i < cantidadProyectiles - 1)
+            {
+                yield return new WaitForSeconds(intervaloProyectiles);
+            }
+        }
+
+        if (pausaTrasEscupitajo > 0f)
+        {
+            yield return new WaitForSeconds(pausaTrasEscupitajo);
         }
     }
 
     void LanzarProyectil(int indice)
     {
         float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
-        Vector3 origen = transform.position + new Vector3(direccion * 1.2f, 2f, 0f);
+        Vector3 origen = huesoCabeza != null
+            ? new Vector3(huesoCabeza.position.x + direccion * 0.6f, huesoCabeza.position.y, transform.position.z)
+            : transform.position + new Vector3(direccion * 1.2f, 2f, 0f);
 
         GameObject proj;
         if (prefabProyectil != null)
@@ -353,19 +440,47 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         );
     }
 
-    // Ataque 3: Barrido amplio a ras de suelo (el jugador puede esquivarlo con doble salto)
+    // Ataque 3: Barrido amplio con las hojas/raíces a ras de suelo (Planta_Ataque3_Brotes)
     IEnumerator AtaqueRaices()
     {
-        CambiarColor(new Color(0.65f, 0.35f, 0.15f));
+        DispararAnimacion(ParamAtaqueBrotes);
         yield return new WaitForSeconds(preparacionRaices);
 
-        Vector3 centro = new Vector3(transform.position.x, alturaRaices * 0.5f, transform.position.z);
-        Vector3 mitad = new Vector3(alcanceRaices, alturaRaices * 0.5f, 1.5f);
+        Debug.Log("Planta Carnívora ejecuta Azote de Hojas/Raíces!");
 
-        ComprobarDanioCaja(centro, mitad, danioRaices);
-        Debug.Log("Planta Carnívora ejecuta Azote de Raíces!");
+        float tiempo = 0f;
+        while (tiempo < duracionBarridoRaices)
+        {
+            Vector3 centro = new Vector3(transform.position.x, alturaRaices * 0.5f, transform.position.z);
+            Vector3 mitad = new Vector3(alcanceRaices, alturaRaices * 0.5f, 1.5f);
+            ComprobarDanioCaja(centro, mitad, danioRaices);
 
-        yield return new WaitForSeconds(0.25f);
+            tiempo += Time.fixedDeltaTime;
+            yield return new WaitForFixedUpdate();
+        }
+
+        if (pausaTrasRaices > 0f)
+        {
+            yield return new WaitForSeconds(pausaTrasRaices);
+        }
+    }
+
+    bool ComprobarDanioEsfera(Vector3 centro, float radio, int danio)
+    {
+        Collider[] hits = Physics.OverlapSphere(centro, radio);
+        foreach (Collider h in hits)
+        {
+            if (h.CompareTag("Player"))
+            {
+                ColisionJugador cj = h.GetComponentInParent<ColisionJugador>();
+                if (cj != null)
+                {
+                    cj.RecibirDanio(danio, centro, 11f, 6f, 0.32f);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     void ComprobarDanioCaja(Vector3 centro, Vector3 mitad, int danio)

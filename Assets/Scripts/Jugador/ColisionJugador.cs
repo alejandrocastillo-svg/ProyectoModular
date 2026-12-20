@@ -18,6 +18,12 @@ public class ColisionJugador : MonoBehaviour
     [Header("Feedback visual al recibir golpe")]
     public float intervaloParpadeo = 0.08f;
 
+    [Header("Ajuste visual de muerte")]
+    [Tooltip("Evita que el modelo 3D se hunda bajo el suelo durante la animación de muerte.")]
+    public bool mantenerSobreSueloAlMorir = true;
+    [Tooltip("Pequeño margen vertical sobre el suelo al quedar tumbado.")]
+    public float margenSueloMuerte = 0.02f;
+
     public int VidaActual { get; private set; }
     public event Action<int, int> OnVidaCambiada;
 
@@ -26,8 +32,12 @@ public class ColisionJugador : MonoBehaviour
     private SaltoJugador salto;
     private AtaqueJugador ataque;
     private Rigidbody rb;
+    private Collider colJugador;
     private Animator anim;
+    private Transform modeloVisual;
+    private Vector3 posicionLocalBaseModelo;
     private Renderer[] renderersModelo;
+    private SkinnedMeshRenderer[] skinnedRenderersCuerpo;
     private Coroutine rutinaParpadeo;
     private bool muerto = false;
 
@@ -38,6 +48,7 @@ public class ColisionJugador : MonoBehaviour
         salto = GetComponent<SaltoJugador>();
         ataque = GetComponent<AtaqueJugador>();
         rb = GetComponent<Rigidbody>();
+        colJugador = GetComponent<Collider>();
         renderersModelo = GetComponentsInChildren<Renderer>(true);
     }
 
@@ -151,10 +162,102 @@ public class ColisionJugador : MonoBehaviour
             anim.SetTrigger("Morir");
         }
 
+        PrepararAjusteSueloMuerte();
+
         if (reiniciarEscenaAlMorir)
         {
             StartCoroutine(ReiniciarTrasMuerte());
         }
+    }
+
+    void PrepararAjusteSueloMuerte()
+    {
+        if (movimiento != null && movimiento.modeloVisual != null)
+        {
+            modeloVisual = movimiento.modeloVisual;
+        }
+        else if (anim != null && anim.transform != transform)
+        {
+            modeloVisual = anim.transform;
+        }
+        else if (transform.childCount > 0)
+        {
+            modeloVisual = transform.GetChild(0);
+        }
+
+        if (modeloVisual != null)
+        {
+            posicionLocalBaseModelo = modeloVisual.localPosition;
+        }
+
+        SkinnedMeshRenderer[] todos = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        System.Collections.Generic.List<SkinnedMeshRenderer> cuerpo = new System.Collections.Generic.List<SkinnedMeshRenderer>();
+        foreach (SkinnedMeshRenderer smr in todos)
+        {
+            if (smr == null || !smr.gameObject.activeInHierarchy) continue;
+            if (smr.name.IndexOf("espada", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            smr.updateWhenOffscreen = true;
+            cuerpo.Add(smr);
+        }
+        skinnedRenderersCuerpo = cuerpo.ToArray();
+    }
+
+    void LateUpdate()
+    {
+        if (!muerto || !mantenerSobreSueloAlMorir || modeloVisual == null) return;
+        if (skinnedRenderersCuerpo == null || skinnedRenderersCuerpo.Length == 0) return;
+
+        float minYActual = float.PositiveInfinity;
+        bool encontrado = false;
+        foreach (SkinnedMeshRenderer smr in skinnedRenderersCuerpo)
+        {
+            if (smr == null || !smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+            float bMinY = smr.bounds.min.y;
+            if (bMinY < minYActual)
+            {
+                minYActual = bMinY;
+                encontrado = true;
+            }
+        }
+
+        if (!encontrado) return;
+
+        float alturaSuelo = ObtenerAlturaSueloBajoJugador();
+        float offsetActualY = modeloVisual.localPosition.y - posicionLocalBaseModelo.y;
+        float minYSinOffset = minYActual - offsetActualY;
+        float offsetNecesarioY = Mathf.Max(0f, (alturaSuelo + margenSueloMuerte) - minYSinOffset);
+
+        modeloVisual.localPosition = new Vector3(
+            posicionLocalBaseModelo.x,
+            posicionLocalBaseModelo.y + offsetNecesarioY,
+            posicionLocalBaseModelo.z
+        );
+    }
+
+    float ObtenerAlturaSueloBajoJugador()
+    {
+        Vector3 origen = new Vector3(transform.position.x, transform.position.y + 2f, transform.position.z);
+        RaycastHit[] hits = Physics.RaycastAll(origen, Vector3.down, 6f);
+        float mejorY = float.NegativeInfinity;
+
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider == null) continue;
+            if (hit.collider.CompareTag("Suelo") || hit.collider.gameObject.name.StartsWith("Suelo"))
+            {
+                if (hit.point.y <= transform.position.y + 0.5f && hit.point.y > mejorY)
+                {
+                    mejorY = hit.point.y;
+                }
+            }
+        }
+
+        if (mejorY > float.NegativeInfinity)
+        {
+            return mejorY;
+        }
+
+        return colJugador != null ? colJugador.bounds.min.y : transform.position.y;
     }
 
     IEnumerator ParpadearAlRecibirDanio()

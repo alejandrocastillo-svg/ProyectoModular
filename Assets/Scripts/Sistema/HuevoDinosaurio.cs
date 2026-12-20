@@ -11,6 +11,7 @@ public class HuevoDinosaurio : MonoBehaviour
     public float velocidadFlotacion = 2.6f;
     public float velocidadRotacion = 45f;
     public float retardoRecogida = 0.25f;
+    public string idUnico;
 
     private Vector3 posicionBase;
     private float tiempoSpawn;
@@ -61,12 +62,12 @@ public class HuevoDinosaurio : MonoBehaviour
         if (!other.CompareTag("Player")) return;
 
         recogido = true;
-        GestorHuevosMejora.AsegurarInstancia().RecogerHuevo();
+        GestorHuevosMejora.AsegurarInstancia().RecogerHuevo(idUnico);
         CrearDestelloRecogida(transform.position);
         Destroy(gameObject);
     }
 
-    public static HuevoDinosaurio CrearEn(Vector3 posicionOrigen)
+    public static HuevoDinosaurio CrearEn(Vector3 posicionOrigen, string idUnicoHuevo = null)
     {
         GameObject huevoObj = new GameObject("HuevoDinosaurio");
         float yObjetivo = Mathf.Max(posicionOrigen.y, 0.75f);
@@ -123,6 +124,7 @@ public class HuevoDinosaurio : MonoBehaviour
         haloMr.receiveShadows = false;
 
         HuevoDinosaurio comp = huevoObj.AddComponent<HuevoDinosaurio>();
+        comp.idUnico = idUnicoHuevo;
         comp.luzAzul = luz;
         comp.haloTransform = haloObj.transform;
         return comp;

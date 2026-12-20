@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Caja rompible con la espada del jugador (implementa IDaniable).
@@ -12,6 +13,10 @@ public class CajaRompibleHuevo : MonoBehaviour, IDaniable
     public float intensidadSacudida = 0.14f;
     public float duracionSacudida = 0.16f;
 
+    [Header("Identificador anti-farmeo (opcional)")]
+    [Tooltip("Si se deja vacío, se genera automáticamente por escena, nombre y posición X.")]
+    public string idUnicoManual;
+
     [Header("Estética")]
     public Color colorCaja = new Color(0.54f, 0.39f, 0.24f, 1f);
     public Color colorBrilloPista = new Color(0.28f, 0.68f, 1f, 1f);
@@ -19,6 +24,7 @@ public class CajaRompibleHuevo : MonoBehaviour, IDaniable
     private int vidaActual;
     private bool rota = false;
     private Vector3 posicionInicial;
+    private string idUnico;
     private Renderer[] renderers;
     private Coroutine rutinaGolpe;
     private Light luzPista;
@@ -28,12 +34,22 @@ public class CajaRompibleHuevo : MonoBehaviour, IDaniable
         vidaActual = Mathf.Max(1, vidaMaxima);
         posicionInicial = new Vector3(transform.position.x, transform.position.y, 0.5f);
         transform.position = posicionInicial;
+
+        idUnico = !string.IsNullOrEmpty(idUnicoManual)
+            ? idUnicoManual
+            : $"{SceneManager.GetActiveScene().name}_{gameObject.name}_{Mathf.RoundToInt(posicionInicial.x * 10f)}";
     }
 
     void Start()
     {
         // Garantiza que el HUD de huevos y el gestor persistente estén activos en la escena
-        GestorHuevosMejora.AsegurarInstancia();
+        GestorHuevosMejora gestor = GestorHuevosMejora.AsegurarInstancia();
+        if (gestor.EstaIdRecogido(idUnico))
+        {
+            // Evita que una caja cuyo huevo ya se recogió reaparezca al morir en Nivel2/Nivel3
+            Destroy(gameObject);
+            return;
+        }
 
         renderers = GetComponentsInChildren<Renderer>(true);
         AplicarEsteticaCaja();
@@ -134,7 +150,7 @@ public class CajaRompibleHuevo : MonoBehaviour, IDaniable
         Vector3 centro = new Vector3(transform.position.x, transform.position.y, 0.5f);
 
         GenerarFragmentos(centro);
-        HuevoDinosaurio.CrearEn(centro + Vector3.up * 0.15f);
+        HuevoDinosaurio.CrearEn(centro + Vector3.up * 0.15f, idUnico);
 
         Destroy(gameObject);
     }

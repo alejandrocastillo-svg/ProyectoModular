@@ -40,6 +40,7 @@ public class GestorHuevosMejora : MonoBehaviour
     private AtaqueJugador ataqueVinculado;
     private int danioBaseRapido = 1;
     private int danioBaseCarga = 3;
+    private readonly HashSet<string> idsRecogidos = new HashSet<string>();
 
     public static GestorHuevosMejora AsegurarInstancia()
     {
@@ -99,6 +100,7 @@ public class GestorHuevosMejora : MonoBehaviour
         if (DebeReiniciarEnEscena(escena.name))
         {
             HuevosRecogidos = 0;
+            idsRecogidos.Clear();
         }
 
         ataqueVinculado = null;
@@ -136,14 +138,30 @@ public class GestorHuevosMejora : MonoBehaviour
     public void ReiniciarProgreso()
     {
         HuevosRecogidos = 0;
+        idsRecogidos.Clear();
         VincularYAplicarBonusJugador();
         ActualizarHUD();
         OnHuevosCambiados?.Invoke(HuevosRecogidos, maxHuevos);
     }
 
+    public bool EstaIdRecogido(string idUnico)
+    {
+        return !string.IsNullOrEmpty(idUnico) && idsRecogidos.Contains(idUnico);
+    }
+
     public void RecogerHuevo()
     {
-        if (HuevosRecogidos >= maxHuevos) return;
+        RecogerHuevo(null);
+    }
+
+    public bool RecogerHuevo(string idUnico)
+    {
+        if (!string.IsNullOrEmpty(idUnico) && !idsRecogidos.Add(idUnico))
+        {
+            return false;
+        }
+
+        if (HuevosRecogidos >= maxHuevos) return false;
 
         int indiceNuevo = HuevosRecogidos;
         HuevosRecogidos++;
@@ -158,6 +176,7 @@ public class GestorHuevosMejora : MonoBehaviour
         }
 
         Debug.Log($"[GestorHuevosMejora] Huevo recogido ({HuevosRecogidos}/{maxHuevos}). Bonus de daño: +{BonusDanio}");
+        return true;
     }
 
     public void VincularYAplicarBonusJugador()
@@ -189,7 +208,8 @@ public class GestorHuevosMejora : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
 
-        // Panel contenedor superior derecho (extremo opuesto a BarraVidaHUD)
+        // Panel contenedor superior derecho (ancho adaptable si maxHuevos > 3)
+        float anchoPanel = Mathf.Max(236f, 44f + maxHuevos * 52f);
         GameObject panel = new GameObject("MarcoHuevos");
         panel.transform.SetParent(hudObj.transform, false);
         RectTransform panelRt = panel.AddComponent<RectTransform>();
@@ -197,7 +217,7 @@ public class GestorHuevosMejora : MonoBehaviour
         panelRt.anchorMax = new Vector2(1f, 1f);
         panelRt.pivot = new Vector2(1f, 1f);
         panelRt.anchoredPosition = new Vector2(-36f, -32f);
-        panelRt.sizeDelta = new Vector2(236f, 78f);
+        panelRt.sizeDelta = new Vector2(anchoPanel, 78f);
 
         Image fondoPanel = panel.AddComponent<Image>();
         fondoPanel.color = colorFondoMarco;

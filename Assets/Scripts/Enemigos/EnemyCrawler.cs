@@ -66,6 +66,20 @@ public class EnemyCrawler : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
+        Collider col = GetComponent<Collider>();
+        if (col != null)
+        {
+            PhysicsMaterial sinFriccion = new PhysicsMaterial("HormigaSinFriccion")
+            {
+                dynamicFriction = 0f,
+                staticFriction = 0f,
+                bounciness = 0f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+            col.material = sinFriccion;
+        }
+
         if (modeloVisual == null && transform.childCount > 0)
         {
             modeloVisual = transform.GetChild(0);

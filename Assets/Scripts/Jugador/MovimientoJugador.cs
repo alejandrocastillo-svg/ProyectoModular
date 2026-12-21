@@ -29,6 +29,22 @@ public class MovimientoJugador : MonoBehaviour
         salto = GetComponent<SaltoJugador>();
         rb.constraints = RigidbodyConstraints.FreezePositionZ | RigidbodyConstraints.FreezeRotation;
 
+        // Material sin fricción para que el jugador nunca se quede enganchado en suspensión
+        // al rozar lateralmente los obstáculos de Nivel 1 o las hormigas al saltar/caer.
+        Collider col = GetComponent<Collider>();
+        if (col != null)
+        {
+            PhysicsMaterial sinFriccion = new PhysicsMaterial("JugadorSinFriccion")
+            {
+                dynamicFriction = 0f,
+                staticFriction = 0f,
+                bounciness = 0f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+            col.material = sinFriccion;
+        }
+
         if (modeloVisual == null)
         {
             Animator animHijo = GetComponentInChildren<Animator>();

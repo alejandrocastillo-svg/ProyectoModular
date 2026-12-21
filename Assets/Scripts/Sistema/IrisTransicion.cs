@@ -16,11 +16,15 @@ public class IrisTransicion : MonoBehaviour
     void Awake()
     {
         Image imagen = GetComponent<Image>();
-        if (imagen != null && imagen.material != null)
+        if (imagen != null)
         {
-            material = new Material(imagen.material);
-            imagen.material = material;
-            material.SetFloat(RadioID, abrirAlIniciar ? 0f : radioAbierto);
+            imagen.raycastTarget = false;
+            if (imagen.material != null)
+            {
+                material = new Material(imagen.material);
+                imagen.material = material;
+                material.SetFloat(RadioID, abrirAlIniciar ? 0f : radioAbierto);
+            }
         }
     }
 

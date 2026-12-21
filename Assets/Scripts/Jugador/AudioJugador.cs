@@ -4,24 +4,33 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Controlador de audio del jugador (Oru) en el prefab Jugador.prefab.
-/// Gestiona ataques de espada (rápido alternado y cargado 360°) y pasos adaptados al bioma de cada nivel.
+/// Gestiona ataques de espada (rápido alternado y cargado 360°), salto/doble salto,
+/// daño recibido, curación (esfera roja) y pasos adaptados al bioma de cada nivel.
 /// </summary>
 public class AudioJugador : MonoBehaviour
 {
-    [Header("Clips de combate (Oru)")]
+    [Header("Clips de combate y estado (Oru)")]
     public AudioClip espadaRapida1;
     public AudioClip espadaRapida2;
     public AudioClip ataqueCargado;
+    public AudioClip oruDanio;
+    public AudioClip oruCuracion;
 
     [Header("Clips de movimiento (Oru)")]
     [Tooltip("Loop continuo de pasos sobre hierba (~4s) para Nivel1.")]
     public AudioClip pasosHierbaLoop;
     [Tooltip("Paso individual sobre tierra seca/arena (~0.29s) para Nivel2 (y respaldo grave en Nivel3).")]
     public AudioClip pasoTierraSeca;
+    public AudioClip oruSalto;
+    public AudioClip oruDobleSalto;
 
     [Header("Volúmenes")]
     [Range(0f, 1f)] public float volumenAtaqueRapido = 0.8f;
     [Range(0f, 1f)] public float volumenAtaqueCargado = 0.92f;
+    [Range(0f, 1f)] public float volumenDanio = 0.85f;
+    [Range(0f, 1f)] public float volumenCuracion = 0.85f;
+    [Range(0f, 1f)] public float volumenSalto = 0.72f;
+    [Range(0f, 1f)] public float volumenDobleSalto = 0.78f;
     [Range(0f, 1f)] public float volumenPasosHierba = 0.45f;
     [Range(0f, 1f)] public float volumenPasosArena = 0.55f;
     [Range(0f, 1f)] public float volumenPasosCueva = 0.42f;
@@ -40,6 +49,8 @@ public class AudioJugador : MonoBehaviour
     private MovimientoJugador movimiento;
     private AudioSource fuenteAtaqueRapido;
     private AudioSource fuenteAtaqueCargado;
+    private AudioSource fuenteEstado;
+    private AudioSource fuenteSalto;
     private AudioSource fuentePasosLoop;
     private AudioSource fuentePasosOneShot;
 
@@ -51,10 +62,12 @@ public class AudioJugador : MonoBehaviour
     void Awake()
     {
         movimiento = GetComponent<MovimientoJugador>();
-        fuenteAtaqueRapido = CrearFuente("Audio_AtaqueRapido", loop: false);
-        fuenteAtaqueCargado = CrearFuente("Audio_AtaqueCargado", loop: false);
-        fuentePasosLoop = CrearFuente("Audio_PasosLoop", loop: true);
-        fuentePasosOneShot = CrearFuente("Audio_PasosOneShot", loop: false);
+        fuenteAtaqueRapido = CrearFuente(loop: false);
+        fuenteAtaqueCargado = CrearFuente(loop: false);
+        fuenteEstado = CrearFuente(loop: false);
+        fuenteSalto = CrearFuente(loop: false);
+        fuentePasosLoop = CrearFuente(loop: true);
+        fuentePasosOneShot = CrearFuente(loop: false);
     }
 
     void Start()
@@ -72,7 +85,7 @@ public class AudioJugador : MonoBehaviour
         }
     }
 
-    AudioSource CrearFuente(string nombre, bool loop)
+    AudioSource CrearFuente(bool loop)
     {
         AudioSource src = gameObject.AddComponent<AudioSource>();
         src.playOnAwake = false;
@@ -89,8 +102,12 @@ public class AudioJugador : MonoBehaviour
         if (espadaRapida1 == null) espadaRapida1 = cat.espadaRapida1;
         if (espadaRapida2 == null) espadaRapida2 = cat.espadaRapida2;
         if (ataqueCargado == null) ataqueCargado = cat.ataqueCargado;
+        if (oruDanio == null) oruDanio = cat.oruDanio;
+        if (oruCuracion == null) oruCuracion = cat.oruCuracion;
         if (pasosHierbaLoop == null) pasosHierbaLoop = cat.pasosHierbaLoop;
         if (pasoTierraSeca == null) pasoTierraSeca = cat.pasoTierraSeca;
+        if (oruSalto == null) oruSalto = cat.oruSalto;
+        if (oruDobleSalto == null) oruDobleSalto = cat.oruDobleSalto;
     }
 
     void DetectarSuperficiePorEscena()
@@ -169,7 +186,6 @@ public class AudioJugador : MonoBehaviour
 
         if (!estabaCorriendo)
         {
-            // Respuesta inmediata al arrancar a correr para buen game feel
             proximoPaso = Time.time + 0.06f;
         }
 
@@ -204,6 +220,41 @@ public class AudioJugador : MonoBehaviour
 
         fuenteAtaqueCargado.pitch = 1f;
         fuenteAtaqueCargado.PlayOneShot(ataqueCargado, volumenAtaqueCargado);
+    }
+
+    public void ReproducirSalto(bool esDobleSalto)
+    {
+        if (fuenteSalto == null) return;
+
+        if (esDobleSalto)
+        {
+            AudioClip clip = oruDobleSalto != null ? oruDobleSalto : oruSalto;
+            if (clip == null) return;
+            fuenteSalto.pitch = UnityEngine.Random.Range(0.97f, 1.05f);
+            fuenteSalto.PlayOneShot(clip, volumenDobleSalto);
+        }
+        else
+        {
+            if (oruSalto == null) return;
+            fuenteSalto.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+            fuenteSalto.PlayOneShot(oruSalto, volumenSalto);
+        }
+    }
+
+    public void ReproducirDanioJugador()
+    {
+        if (oruDanio == null || fuenteEstado == null) return;
+
+        fuenteEstado.pitch = UnityEngine.Random.Range(0.94f, 1.06f);
+        fuenteEstado.PlayOneShot(oruDanio, volumenDanio);
+    }
+
+    public void ReproducirCuracion()
+    {
+        if (oruCuracion == null || fuenteEstado == null) return;
+
+        fuenteEstado.pitch = 1f;
+        fuenteEstado.PlayOneShot(oruCuracion, volumenCuracion);
     }
 
     AudioClip SeleccionarTajoRapido()

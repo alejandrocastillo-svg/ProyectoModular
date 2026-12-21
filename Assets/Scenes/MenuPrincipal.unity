@@ -331,7 +331,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 440337344}
         m_TargetAssemblyTypeName: MenuPrincipalController, Assembly-CSharp
-        m_MethodName: IniciarJuego
+        m_MethodName: AbrirPanelIniciarJuego
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -409,6 +409,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuPrincipalController
   escenaPrimerNivel: Nivel1
+  videoFondo: {fileID: 0}
+  nombreRecursoFondo: FondoMenuOru
+  sonidoHover: {fileID: 8300000, guid: be51e05ae4fa9354ca9f858899a6f849, type: 3}
+  sonidoClick: {fileID: 0}
+  sonidoVolver: {fileID: 0}
+  sonidoIniciar: {fileID: 0}
+  volumenHover: 0.55
+  volumenClick: 0.78
 --- !u!4 &440337345
 Transform:
   m_ObjectHideFlags: 0
@@ -681,7 +689,7 @@ GameObject:
   - component: {fileID: 992282734}
   - component: {fileID: 992282735}
   m_Layer: 5
-  m_Name: Insedious
+  m_Name: TituloOru
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -747,7 +755,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: INSEDIOUS
+  m_Text: Oru, el último huevo
 --- !u!1 &1048417037
 GameObject:
   m_ObjectHideFlags: 0

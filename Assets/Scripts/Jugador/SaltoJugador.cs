@@ -12,11 +12,13 @@ public class SaltoJugador : MonoBehaviour
 
     private Rigidbody rb;
     private Animator anim;
+    private AudioJugador audioJugador;
     private int contadorSaltos = 0;
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        audioJugador = GetComponent<AudioJugador>();
     }
 
     void Start()
@@ -54,6 +56,9 @@ public class SaltoJugador : MonoBehaviour
 
         contadorSaltos++;
         EstaEnSuelo = false;
+
+        if (audioJugador == null) audioJugador = GetComponent<AudioJugador>();
+        audioJugador?.ReproducirSalto(esDobleSalto: !estabaEnSuelo || contadorSaltos > 1);
 
         if (anim != null)
         {

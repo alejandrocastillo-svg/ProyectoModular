@@ -234,10 +234,18 @@ MonoBehaviour:
   espadaRapida1: {fileID: 8300000, guid: 5db468a4a5aa171498e8025d0c88b710, type: 3}
   espadaRapida2: {fileID: 8300000, guid: 52fcceef2ca11e948a2893dafcbe5a76, type: 3}
   ataqueCargado: {fileID: 8300000, guid: 69cbf5ef3d853a142b96a39c923b57ff, type: 3}
+  oruDanio: {fileID: 8300000, guid: f100a000000040008000000000000012, type: 3}
+  oruCuracion: {fileID: 8300000, guid: f100a000000040008000000000000013, type: 3}
   pasosHierbaLoop: {fileID: 8300000, guid: e1a7d20bec4302445a233c695b7db298, type: 3}
   pasoTierraSeca: {fileID: 8300000, guid: b09b013f2add8784e817b62743ea7000, type: 3}
+  oruSalto: {fileID: 8300000, guid: f100a000000040008000000000000010, type: 3}
+  oruDobleSalto: {fileID: 8300000, guid: f100a000000040008000000000000011, type: 3}
   volumenAtaqueRapido: 0.8
   volumenAtaqueCargado: 0.92
+  volumenDanio: 0.85
+  volumenCuracion: 0.85
+  volumenSalto: 0.72
+  volumenDobleSalto: 0.78
   volumenPasosHierba: 0.45
   volumenPasosArena: 0.55
   volumenPasosCueva: 0.42

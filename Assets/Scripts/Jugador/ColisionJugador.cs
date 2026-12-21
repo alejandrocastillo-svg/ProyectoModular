@@ -31,6 +31,7 @@ public class ColisionJugador : MonoBehaviour
     private MovimientoJugador movimiento;
     private SaltoJugador salto;
     private AtaqueJugador ataque;
+    private AudioJugador audioJugador;
     private Rigidbody rb;
     private Collider colJugador;
     private Animator anim;
@@ -47,6 +48,7 @@ public class ColisionJugador : MonoBehaviour
         movimiento = GetComponent<MovimientoJugador>();
         salto = GetComponent<SaltoJugador>();
         ataque = GetComponent<AtaqueJugador>();
+        audioJugador = GetComponent<AudioJugador>();
         rb = GetComponent<Rigidbody>();
         colJugador = GetComponent<Collider>();
         renderersModelo = GetComponentsInChildren<Renderer>(true);
@@ -86,6 +88,8 @@ public class ColisionJugador : MonoBehaviour
 
         VidaActual = Mathf.Min(vidaMaxima, VidaActual + cantidad);
         OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
+        if (audioJugador == null) audioJugador = GetComponent<AudioJugador>();
+        audioJugador?.ReproducirCuracion();
         Debug.Log("Jugador curado +" + cantidad + ". Vida actual: " + VidaActual + "/" + vidaMaxima);
     }
 
@@ -104,6 +108,9 @@ public class ColisionJugador : MonoBehaviour
         siguienteDanioPermitido = Time.time + tiempoInvulnerabilidad;
         VidaActual = Mathf.Max(0, VidaActual - cantidad);
         OnVidaCambiada?.Invoke(VidaActual, vidaMaxima);
+
+        if (audioJugador == null) audioJugador = GetComponent<AudioJugador>();
+        audioJugador?.ReproducirDanioJugador();
 
         Debug.Log("Jugador recibe " + cantidad + " de daño. Vida restante: " + VidaActual + "/" + vidaMaxima);
 

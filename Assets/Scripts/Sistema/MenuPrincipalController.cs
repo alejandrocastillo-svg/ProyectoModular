@@ -160,7 +160,17 @@ public class MenuPrincipalController : MonoBehaviour
 
     void ConstruirMenuCompleto()
     {
-        canvasPrincipal = FindFirstObjectByType<Canvas>();
+        // Buscar SOLO un Canvas que pertenezca a esta escena (evita coger CanvasBrilloGlobal de GestorAjustes u otros DontDestroyOnLoad sin GraphicRaycaster)
+        canvasPrincipal = null;
+        foreach (Canvas c in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+        {
+            if (c != null && c.gameObject.scene == gameObject.scene)
+            {
+                canvasPrincipal = c;
+                if (c.name == "Canvas") break;
+            }
+        }
+
         if (canvasPrincipal == null)
         {
             GameObject cObj = new GameObject("Canvas");
@@ -174,6 +184,11 @@ public class MenuPrincipalController : MonoBehaviour
         }
         else
         {
+            if (canvasPrincipal.GetComponent<GraphicRaycaster>() == null)
+            {
+                canvasPrincipal.gameObject.AddComponent<GraphicRaycaster>();
+            }
+
             // Limpiamos los hijos antiguos (excepto IrisTransicion si existiera) para evitar solapamientos
             List<Transform> hijos = new List<Transform>();
             for (int i = 0; i < canvasPrincipal.transform.childCount; i++)
@@ -199,11 +214,13 @@ public class MenuPrincipalController : MonoBehaviour
         ConstruirPanelAjustes(canvasPrincipal.transform);
         ConstruirPanelInstrucciones(canvasPrincipal.transform);
 
-        // Si hubiera un IrisTransicion en el Canvas, lo dejamos siempre por encima
+        // Si hubiera un IrisTransicion en el Canvas, lo dejamos siempre por encima pero sin bloquear clics
         IrisTransicion iris = canvasPrincipal.GetComponentInChildren<IrisTransicion>(true);
         if (iris != null)
         {
             iris.transform.SetAsLastSibling();
+            Image imgIris = iris.GetComponent<Image>();
+            if (imgIris != null) imgIris.raycastTarget = false;
         }
     }
 

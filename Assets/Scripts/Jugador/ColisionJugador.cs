@@ -311,7 +311,25 @@ public class ColisionJugador : MonoBehaviour
     {
         if (collision.gameObject.CompareTag("Enemigo"))
         {
-            RecibirDanio(1, collision.transform.position, empujeHorizontalDefecto * 0.6f, empujeVerticalDefecto * 0.6f, 0.18f);
+            // Retroceso muy ligero para evitar quedarse enganchado al enemigo sin lanzar lejos al jugador
+            RecibirDanio(1, collision.transform.position, 3.2f, 1.6f, 0.14f);
+        }
+    }
+
+    private void OnCollisionStay(Collision collision)
+    {
+        if (muerto || !collision.gameObject.CompareTag("Enemigo")) return;
+
+        // Si el jugador aterriza o roza encima de una hormiga estando invulnerable,
+        // aplica un leve deslizamiento horizontal para que nunca se quede en suspensión sobre ella.
+        if (movimiento != null && Time.time < siguienteDanioPermitido)
+        {
+            float dirX = transform.position.x >= collision.transform.position.x ? 1f : -1f;
+            movimiento.AplicarEmpuje(new Vector3(dirX * 2.8f, 1.0f, 0f), 0.10f);
+        }
+        else
+        {
+            RecibirDanio(1, collision.transform.position, 3.2f, 1.6f, 0.14f);
         }
     }
 }

@@ -106,6 +106,8 @@ public class BossGolemAI : MonoBehaviour, IDaniable
     private float direccionPatrulla = -1f;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
+    private BarraVidaBossHUD barraVidaHud;
+    private bool combateIniciado = false;
     private float siguienteAtaquePermitido = 0f;
     private Animator anim;
     private static readonly int ParamCaminando = Animator.StringToHash("Caminando");
@@ -134,6 +136,9 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         ConfiguracionCapas.IgnorarColisionConJugador(gameObject);
 
         vidaActual = vidaMaxima;
+        // Barra de vida continua marrón/naranja oscuro (oculta hasta iniciar combate)
+        barraVidaHud = BarraVidaBossHUD.Crear("Boss Golem", new Color(0.72f, 0.34f, 0.08f, 1f));
+        barraVidaHud.ActualizarVida(vidaActual, vidaMaxima);
 
         if (jugador == null)
         {
@@ -230,6 +235,12 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         {
             PatrullarArena();
             return;
+        }
+
+        if (!combateIniciado)
+        {
+            combateIniciado = true;
+            if (barraVidaHud != null) barraVidaHud.Mostrar();
         }
 
         if (Time.time < siguienteAtaquePermitido)
@@ -387,6 +398,12 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         if (derrotado) return;
 
         vidaActual = Mathf.Max(0f, vidaActual - cantidad);
+        if (!combateIniciado)
+        {
+            combateIniciado = true;
+            if (barraVidaHud != null) barraVidaHud.Mostrar();
+        }
+        if (barraVidaHud != null) barraVidaHud.ActualizarVida(vidaActual, vidaMaxima);
         Debug.Log("Vida del Boss Golem: " + vidaActual + "/" + vidaMaxima);
 
         ComprobarGeneracion();
@@ -425,6 +442,11 @@ public class BossGolemAI : MonoBehaviour, IDaniable
         derrotado = true;
         StopAllCoroutines();
         Debug.Log("Boss Golem derrotado!");
+
+        if (barraVidaHud != null)
+        {
+            Destroy(barraVidaHud.gameObject);
+        }
 
         if (objetoAlMorir != null)
         {

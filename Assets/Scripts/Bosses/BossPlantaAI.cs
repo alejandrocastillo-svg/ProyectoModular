@@ -75,6 +75,8 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
     private float direccionActual = -1f;
     private Renderer[] renderersModelo;
     private Coroutine rutinaParpadeo;
+    private BarraVidaBossHUD barraVidaHud;
+    private bool combateIniciado = false;
     private Animator anim;
     private static readonly int ParamAtaqueAcido = Animator.StringToHash("AtaqueAcido");
     private static readonly int ParamAtaqueDevorar = Animator.StringToHash("AtaqueDevorar");
@@ -107,6 +109,9 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         ConfiguracionCapas.IgnorarColisionConJugador(gameObject);
 
         vidaActual = vidaMaxima;
+        // Barra de vida continua verde (oculta hasta iniciar combate)
+        barraVidaHud = BarraVidaBossHUD.Crear("Planta Carnívora", new Color(0.18f, 0.76f, 0.28f, 1f));
+        barraVidaHud.ActualizarVida(vidaActual, vidaMaxima);
 
         if (jugador == null)
         {
@@ -205,6 +210,12 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
             return;
         }
 
+        if (!combateIniciado)
+        {
+            combateIniciado = true;
+            if (barraVidaHud != null) barraVidaHud.Mostrar();
+        }
+
         if (distancia > distanciaAtaque)
         {
             float direccion = Mathf.Sign(jugador.position.x - transform.position.x);
@@ -222,6 +233,12 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         if (derrotado) return;
 
         vidaActual = Mathf.Max(0f, vidaActual - cantidad);
+        if (!combateIniciado)
+        {
+            combateIniciado = true;
+            if (barraVidaHud != null) barraVidaHud.Mostrar();
+        }
+        if (barraVidaHud != null) barraVidaHud.ActualizarVida(vidaActual, vidaMaxima);
         Debug.Log("Vida de la Planta Carnívora: " + vidaActual + "/" + vidaMaxima);
 
         ComprobarGeneracion();
@@ -260,6 +277,11 @@ public class BossPlantaAI : MonoBehaviour, IDaniable
         derrotado = true;
         StopAllCoroutines();
         Debug.Log("Planta Carnívora derrotada!");
+
+        if (barraVidaHud != null)
+        {
+            Destroy(barraVidaHud.gameObject);
+        }
 
         if (objetoAlMorir != null)
         {
